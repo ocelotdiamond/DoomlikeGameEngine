@@ -1,0 +1,266 @@
+class Mat4 extends Float32Array {
+    constructor() {
+        super(16);
+    }
+
+    static get zero() {
+        return new this();
+    }
+
+    static get identity() {
+        const matrix = new this();
+        matrix[0] = 1;
+        matrix[5] = 1;
+        matrix[10] = 1;
+        matrix[15] = 1;
+        return matrix;
+    }
+
+    /**
+     * @param {number} tx 
+     * @param {number} ty 
+     * @param {number} tz 
+     * @returns {Mat4}
+     */
+    static getTransformation(tx, ty, tz) {
+        const matrix = this.identity;
+        matrix[12] = tx;
+        matrix[13] = ty;
+        matrix[14] = tz;
+        return matrix;
+    }
+
+    /**
+     * @param {number} theta 
+     * @returns {Mat4}
+     */
+    static getRotationX(theta) {
+        const cosTheta = Math.cos(theta);
+        const sinTheta = Math.sin(theta);
+
+        const matrix = this.identity;
+        matrix[5] = cosTheta;
+        matrix[6] = sinTheta;
+        matrix[9] = -sinTheta;
+        matrix[10] = cosTheta;
+        return matrix;
+    }
+
+    /**
+     * @param {number} theta 
+     * @returns {Mat4}
+     */
+    static getRotationY(theta) {
+        const cosTheta = Math.cos(theta);
+        const sinTheta = Math.sin(theta);
+
+        const matrix = this.identity;
+        matrix[0] = cosTheta;
+        matrix[2] = -sinTheta;
+        matrix[8] = sinTheta;
+        matrix[10] = cosTheta;
+        return matrix;
+    }
+
+    /**
+     * @param {number} theta 
+     * @returns {Mat4}
+     */
+    static getRotationZ(theta) {
+        const cosTheta = Math.cos(theta);
+        const sinTheta = Math.sin(theta);
+
+        const matrix = this.identity;
+        matrix[0] = cosTheta;
+        matrix[1] = sinTheta;
+        matrix[4] = -sinTheta;
+        matrix[5] = cosTheta;
+        return matrix;
+    }
+
+    /**
+     * @param {number} sx 
+     * @param {number} sy 
+     * @param {number} sz 
+     * @returns {Mat4}
+     */
+    static getDilation(sx, sy, sz) {
+        const matrix = this.identity;
+        matrix[0] = sx;
+        matrix[5] = sy;
+        matrix[10] = sz;
+        return matrix;
+    }
+
+    static getPerspective(fieldOfView, aspectRatio, nearPlane, farPlane) {
+        const f = Math.tan(0.5 * (Math.PI - fieldOfView));
+        const inverseRange = 1 / (nearPlane - farPlane);
+
+        const matrix = this.identity;
+        matrix[0] = f / aspectRatio;
+        matrix[5] = f;
+        matrix[10] = (nearPlane + farPlane) * inverseRange;
+        matrix[11] = -1;
+        matrix[14] = nearPlane * farPlane * inverseRange * 2;
+        matrix[15] = 0;
+        return matrix;
+    }
+
+    /**
+     * @param {Mat4} other 
+     * @returns {Mat4}
+     */
+    multiply(other) {
+        const t00 = this[0];
+        const t01 = this[1];
+        const t02 = this[2];
+        const t03 = this[3];
+        const t10 = this[4];
+        const t11 = this[5];
+        const t12 = this[6];
+        const t13 = this[7];
+        const t20 = this[8];
+        const t21 = this[9];
+        const t22 = this[10];
+        const t23 = this[11];
+        const t30 = this[12];
+        const t31 = this[13];
+        const t32 = this[14];
+        const t33 = this[15];
+        const o00 = other[0];
+        const o01 = other[1];
+        const o02 = other[2];
+        const o03 = other[3];
+        const o10 = other[4];
+        const o11 = other[5];
+        const o12 = other[6];
+        const o13 = other[7];
+        const o20 = other[8];
+        const o21 = other[9];
+        const o22 = other[10];
+        const o23 = other[11];
+        const o30 = other[12];
+        const o31 = other[13];
+        const o32 = other[14];
+        const o33 = other[15];
+
+        this[0]  = o00 * t00 + o01 * t10 + o02 * t20 + o03 * t30;
+        this[1]  = o00 * t01 + o01 * t11 + o02 * t21 + o03 * t31;
+        this[2]  = o00 * t02 + o01 * t12 + o02 * t22 + o03 * t32;
+        this[3]  = o00 * t03 + o01 * t13 + o02 * t23 + o03 * t33;
+        this[4]  = o10 * t00 + o11 * t10 + o12 * t20 + o13 * t30;
+        this[5]  = o10 * t01 + o11 * t11 + o12 * t21 + o13 * t31;
+        this[6]  = o10 * t02 + o11 * t12 + o12 * t22 + o13 * t32;
+        this[7]  = o10 * t03 + o11 * t13 + o12 * t23 + o13 * t33;
+        this[8]  = o20 * t00 + o21 * t10 + o22 * t20 + o23 * t30;
+        this[9]  = o20 * t01 + o21 * t11 + o22 * t21 + o23 * t31;
+        this[10] = o20 * t02 + o21 * t12 + o22 * t22 + o23 * t32;
+        this[11] = o20 * t03 + o21 * t13 + o22 * t23 + o23 * t33;
+        this[12] = o30 * t00 + o31 * t10 + o32 * t20 + o33 * t30;
+        this[13] = o30 * t01 + o31 * t11 + o32 * t21 + o33 * t31;
+        this[14] = o30 * t02 + o31 * t12 + o32 * t22 + o33 * t32;
+        this[15] = o30 * t03 + o31 * t13 + o32 * t23 + o33 * t33;
+
+        return this;
+    }
+
+    /**
+     * @param {number} tx 
+     * @param {number} ty 
+     * @param {number} tz 
+     * @returns {Mat4}
+     */
+    transform(tx, ty, tz) {
+        this.multiply(Mat4.getTransformation(tx, ty, tz));
+        return this;
+    }
+
+    /**
+     * @param {number} theta 
+     * @returns {Mat4}
+     */
+    rotateX(theta) {
+        this.multiply(Mat4.getRotationX(theta));
+        return this;
+    }
+
+    /**
+     * @param {number} theta 
+     * @returns {Mat4}
+     */
+    rotateY(theta) {
+        this.multiply(Mat4.getRotationY(theta));
+        return this;
+    }
+
+    /**
+     * @param {number} theta 
+     * @returns {Mat4}
+     */
+    rotateZ(theta) {
+        this.multiply(Mat4.getRotationZ(theta));
+        return this;
+    }
+
+    /**
+     * @param {number} sx 
+     * @param {number} sy 
+     * @param {number} sz 
+     * @returns {Mat4}
+     */
+    dilate(sx, sy, sz) {
+        this.multiply(Mat4.getDilation(sx, sy, sz));
+        return this;
+    }
+}
+
+class Vec4 extends Float32Array {
+    /**
+     * @param {number} a 
+     * @param {number} b 
+     * @param {number} c 
+     * @param {number} d 
+     */
+    constructor(a, b, c, d) {
+        super(4);
+        this[0] = a;
+        this[1] = b;
+        this[2] = c;
+        this[3] = d;
+    }
+
+    /**
+     * @param {Vec4} vector 
+     */
+    add(vector) {
+        this[0] += vector[0];
+        this[1] += vector[1];
+        this[2] += vector[2];
+        this[3] += vector[3];
+    }
+
+    /**
+     * @param {Mat4} mat 
+     */
+    multiply(mat) {
+        const v0 = this[0];
+        const v1 = this[1];
+        const v2 = this[2];
+        const v3 = this[3];
+
+        this[0] = v0 * mat[0] + v1 * mat[4] + v2 * mat[8] + v3 * mat[12];
+        this[1] = v0 * mat[1] + v1 * mat[5] + v2 * mat[9] + v3 * mat[13];
+        this[2] = v0 * mat[2] + v1 * mat[6] + v2 * mat[10] + v3 * mat[14];
+        this[3] = v0 * mat[3] + v1 * mat[7] + v2 * mat[12] + v3 * mat[15];
+    }
+
+    /**
+     * @param {number} s 
+     */
+    multiplyScalar(s) {
+        this[0] *= s;
+        this[1] *= s;
+        this[2] *= s;
+        this[3] *= s;
+    }
+}

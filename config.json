@@ -1,0 +1,28 @@
+{
+    "comment -> waitForRequest": "If the server should wait for a http request to read file changes - may increase load times in exchange for fewer disk reads",
+    "waitForRequest": true,
+    "comment -> port": "The port the server accepts connections on",
+    "port": 8000,
+    "comment -> maxFileTraceDepth": "The maximum search depth of the recursive file finding algorithm",
+    "maxFileTraceDepth": 64,
+    "comment -> exposedFolder": "The folder that houses the exposed files",
+    "exposedFolder": "./public",
+    "comment -> homeFile": "The page that the main directory of the website redirects to (ex: 'localhost:8080' -> 'localhost:8080/index.html')",
+    "homeFile": "index.html",
+    "comment -> debounceUpdateDelay": "Time in ms to wait for the file system to finish updating - only used if waitForRequest = false",
+    "debounceUpdateDelay": 50,
+    "comment -> noFileText": "The message sent when the file requested does not exist",
+    "noFileText": "<!DOCTYPE html><html><body style=\"font-family: Arial, Helvetica, sans-serif;\"><h2>Error 404</h2><br>The file you're trying to find does not exist</body></html>",
+    "comment -> mimeTypes": "Media types pre-specified for the interpreter. Can help prevent warnings when loading files",
+    "mimeTypes": {
+        "bin":  "application/octet-stream",
+        "css":  "text/css",
+        "html": "text/html",
+        "ico":  "image/x-icon",
+        "js":   "text/javascript",
+        "mjs":  "text/javascript",
+        "png":  "image/png",
+        "svg":  "image/svg+xml",
+        "txt":  "text/plain"
+    }
+}

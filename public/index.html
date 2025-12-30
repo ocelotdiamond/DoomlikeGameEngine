@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>The Sky Is Falling</title>
+        <script src="scripts/veclib.js" defer></script>
+        <script src="scripts/inputs.js" defer></script>
+        <script src="scripts/canvas.js" defer></script>
+        <script src="scripts/shapelib.js"></script>
+        <script src="scripts/main.js" defer></script>
+        <style>
+            :root {
+                --bg: #1c2228;
+            }
+
+            body {
+                height: 100vh;
+                width: 100vw;
+                margin: 0;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background: var(--bg);
+                overflow: hidden;
+            }
+
+            canvas {
+                filter: drop-shadow(0 0 5px #101317);
+                background: var(--bg);
+            }
+        </style>
+    </head>
+    <body>
+        <canvas></canvas>
+    </body>
+</html>

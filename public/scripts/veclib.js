@@ -1,3 +1,228 @@
+class Vec2 extends Float32Array {
+    /**
+     * @param {number} a 
+     * @param {number} b 
+     */
+    constructor(a, b) {
+        super(2)
+        this[0] = a;
+        this[1] = b;
+    }
+
+    /**
+     * @param {Vec2} vector 
+     */
+    add(vector) {
+        this[0] += vector[0];
+        this[1] += vector[1];
+    }
+
+    /**
+     * @param {Mat2} mat 
+     */
+    multiply(mat) {
+        const v0 = this[0];
+        const v1 = this[1];
+
+        this[0] = v0 * mat[0] + v1 * mat[2];
+        this[1] = v0 * mat[1] + v1 * mat[3];
+    }
+
+    /**
+     * @param {number} n 
+     */
+    multiplyScalar(n) {
+        this[0] *= n;
+        this[1] *= n;
+    }
+
+    get x() {return this[0]}
+    /**
+     * @param {number} n 
+     */
+    set x(n) {this[0] = n}
+    get y() {return this[1]}
+    /**
+     * @param {number} n 
+     */
+    set y(n) {this[1] = n}
+}
+
+class Vec4 extends Float32Array {
+    /**
+     * @param {number} a 
+     * @param {number} b 
+     * @param {number} c 
+     * @param {number} d 
+     */
+    constructor(a, b, c, d) {
+        super(4);
+        this[0] = a;
+        this[1] = b;
+        this[2] = c;
+        this[3] = d;
+    }
+
+    /**
+     * @param {Vec4} vector 
+     */
+    add(vector) {
+        this[0] += vector[0];
+        this[1] += vector[1];
+        this[2] += vector[2];
+        this[3] += vector[3];
+    }
+
+    /**
+     * @param {Mat4} mat 
+     */
+    multiply(mat) {
+        const v0 = this[0];
+        const v1 = this[1];
+        const v2 = this[2];
+        const v3 = this[3];
+
+        this[0] = v0 * mat[0] + v1 * mat[4] + v2 * mat[8] + v3 * mat[12];
+        this[1] = v0 * mat[1] + v1 * mat[5] + v2 * mat[9] + v3 * mat[13];
+        this[2] = v0 * mat[2] + v1 * mat[6] + v2 * mat[10] + v3 * mat[14];
+        this[3] = v0 * mat[3] + v1 * mat[7] + v2 * mat[12] + v3 * mat[15];
+    }
+
+    /**
+     * @param {number} n
+     */
+    multiplyScalar(n) {
+        this[0] *= n;
+        this[1] *= n;
+        this[2] *= n;
+        this[3] *= n;
+    }
+
+    get x() {return this[0]}
+    /**
+     * @param {number} n 
+     */
+    set x(n) {this[0] = n}
+    get y() {return this[1]}
+    /**
+     * @param {number} n 
+     */
+    set y(n) {this[1] = n}
+    get z() {return this[2]}
+    /**
+     * @param {number} n 
+     */
+    set z(n) {this[2] = n}
+    get w() {return this[3]}
+    /**
+     * @param {number} n 
+     */
+    set w(n) {this[3] = n}
+}
+
+class Line2 {
+    /**
+     * @type {Vec2}
+     */
+    point1;
+    /**
+     * @type {Vec2}
+     */
+    point2;
+
+    constructor(x1, y1, x2, y2) {
+        this.point1 = new Vec2(x1, y1);
+        this.point2 = new Vec2(x2, y2);
+    }
+
+    /**
+     * Derived from https://stackoverflow.com/a/24392281
+     * @param {Line2} other
+     * @returns {boolean} 
+     */
+    intersects(other) {
+        const tx1 = this.point1.x;
+        const ty1 = this.point1.y;
+        const tx2 = this.point2.x;
+        const ty2 = this.point2.y;
+        const ox1 = other.point1.x;
+        const oy1 = other.point1.y;
+        const ox2 = other.point2.x;
+        const oy2 = other.point2.y;
+
+        const determinant = (tx2 - tx1) * (oy2 - oy1) - (ox2 - ox1) * (ty2 - ty1);
+
+        if (determinant === 0) {
+            return false;
+        }
+
+        const coefficient1 = ((oy2 - oy1) * (ox2 - tx1) + (ox1 - ox2) * (oy2 - ty1)) / determinant;
+        const coefficient2 = ((ty1 - ty2) * (ox2 - tx1) + (tx2 - tx1) * (oy2 - ty1)) / determinant;
+
+        return 0 <= coefficient1 && coefficient1 <= 1 && 0 <= coefficient2 && coefficient2 <= 1;
+    }
+
+    get x1() {return this.point1.x}
+    /**
+     * @param {number} n 
+     */
+    set x1(n) {this.point1.x = n}
+    get y1() {return this.point1.y}
+    /**
+     * @param {number} n 
+     */
+    set y1(n) {this.point1.y = n}
+    get x2() {return this.point2.x}
+    /**
+     * @param {number} n 
+     */
+    set x2(n) {this.point2.x = n}
+    get y2() {return this.point2.y}
+    /**
+     * @param {number} n 
+     */
+    set y2(n) {this.point2.y = n}
+}
+
+class Mat2 extends Float32Array {
+    constructor() {
+        super(4);
+    }
+
+    static get zero() {
+        return new this();
+    }
+
+    static get identity() {
+        const matrix = new this();
+        matrix[0] = 1;
+        matrix[3] = 1;
+        return matrix;
+    }
+
+    /**
+     * @param {Mat4} other 
+     * @returns {Mat4}
+     */
+    multiply(other) {
+        const t00 = this[0];
+        const t01 = this[1];
+        const t10 = this[2];
+        const t11 = this[3];
+        const o00 = other[0];
+        const o01 = other[1];
+        const o10 = other[2];
+        const o11 = other[3];
+
+        this[0] = o00 * t00 + o01 * t10;
+        this[1] = o00 * t01 + o01 * t11;
+        this[2] = o10 * t00 + o11 * t10;
+        this[3] = o10 * t01 + o11 * t11;
+
+        return this;
+    }
+}
+
 class Mat4 extends Float32Array {
     constructor() {
         super(16);
@@ -211,56 +436,5 @@ class Mat4 extends Float32Array {
     dilate(sx, sy, sz) {
         this.multiply(Mat4.getDilation(sx, sy, sz));
         return this;
-    }
-}
-
-class Vec4 extends Float32Array {
-    /**
-     * @param {number} a 
-     * @param {number} b 
-     * @param {number} c 
-     * @param {number} d 
-     */
-    constructor(a, b, c, d) {
-        super(4);
-        this[0] = a;
-        this[1] = b;
-        this[2] = c;
-        this[3] = d;
-    }
-
-    /**
-     * @param {Vec4} vector 
-     */
-    add(vector) {
-        this[0] += vector[0];
-        this[1] += vector[1];
-        this[2] += vector[2];
-        this[3] += vector[3];
-    }
-
-    /**
-     * @param {Mat4} mat 
-     */
-    multiply(mat) {
-        const v0 = this[0];
-        const v1 = this[1];
-        const v2 = this[2];
-        const v3 = this[3];
-
-        this[0] = v0 * mat[0] + v1 * mat[4] + v2 * mat[8] + v3 * mat[12];
-        this[1] = v0 * mat[1] + v1 * mat[5] + v2 * mat[9] + v3 * mat[13];
-        this[2] = v0 * mat[2] + v1 * mat[6] + v2 * mat[10] + v3 * mat[14];
-        this[3] = v0 * mat[3] + v1 * mat[7] + v2 * mat[12] + v3 * mat[15];
-    }
-
-    /**
-     * @param {number} s 
-     */
-    multiplyScalar(s) {
-        this[0] *= s;
-        this[1] *= s;
-        this[2] *= s;
-        this[3] *= s;
     }
 }

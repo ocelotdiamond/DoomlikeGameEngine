@@ -14,41 +14,50 @@ let mouse = {
 };
 
 async function main() {
-    const wrapper = await Canvas.createProgramFromURLs('shaders/color.vert', 'shaders/color.frag');
+    const mainWrapper = await Canvas.createProgramFromURLs('shaders/color.vert', 'shaders/color.frag');
+    const lightingWrapper = await Canvas.createProgramFromURLs('shaders/color.vert', 'shaders/color.frag');
 
     Canvas.doBackfaceCulling();
     Canvas.doDepthTest();
+    Canvas.setBlendingDefault(); // Transparency
 
-    const posBuffer = wrapper.getBuffer('a_position', 3, true);
-    const colorBuffer = wrapper.getBuffer('a_color', 4, true);
+    const posBuffer = mainWrapper.getBuffer('a_position', 3, true);
+    const colorBuffer = mainWrapper.getBuffer('a_color', 4, true);
 
-    const radius = 0;
+    const lightPosBuffer = lightingWrapper.getBuffer('a_position', 3, true);
+    const lightColorBuffer = lightingWrapper.getBuffer('a_color', 4, true);
 
-    for (let x = -radius; x < 1 + radius; x++) {
-        for (let y = -radius; y < 1 + radius; y++) {
-            for (let z = -radius; z < 1 + radius; z++) {
-                const size = 1.0625;
+    const size = 1.0625;
 
-                const points = Shape.cube(x * 2, y * 2, z * 2, -size, -size, -size);
-                const colors = [];
+    const points = Shape.cube(0, 0, 0, -size, -size, -size);
+    const colors = [];
 
-                const presetColors = [[0, 1, 1, 1], [1, 0, 1, 1], [1, 1, 0, 1], [1, 0, 0, 1], [0, 1, 0, 1], [0, 0, 1, 1]];
+    const presetColors = [[0, 1, 1, 1], [1, 0, 1, 1], [1, 1, 0, 1], [1, 0, 0, 1], [0, 1, 0, 1], [0, 0, 1, 1]];
 
-                for (let i = 0; i < points.length; i += 3) {
-                    colors.push(0, 0, 0, 1);
-                }
-
-                for (let i = 0; i < points.length; i += 3) {
-                    colors.push(...(presetColors[Math.floor(i / 18)]));
-                }
-
-                points.push(...Shape.cube(x * 2, y * 2, z * 2));
-
-                posBuffer.push(...points);
-                colorBuffer.push(...colors);
-            }
-        }
+    for (let i = 0; i < points.length; i += 3) {
+        colors.push(0, 0, 0, 1);
     }
+
+    for (let i = 0; i < points.length; i += 3) {
+        colors.push(...(presetColors[Math.floor(i / 18)]));
+    }
+
+    points.push(...Shape.cube(0, 0, 0));
+
+    posBuffer.push(...points);
+    colorBuffer.push(...colors);
+
+    lightPosBuffer.push(...Shape.cube(0, 0, 0.25, 0.5, 0.5, 0.5));
+
+    for (let i = 0; i < 36; i++) {
+        const color = presetColors[Math.ceil(presetColors.length - i / 6 - 1)];
+        lightColorBuffer.push(color[0]);
+        lightColorBuffer.push(color[1]);
+        lightColorBuffer.push(color[2]);
+        lightColorBuffer.push(color[3] * 0.5);
+    }
+
+    console.log(lightColorBuffer.data);
 
     Canvas.canvas.addEventListener('click', async () => {
         await Canvas.canvas.requestPointerLock();
@@ -63,28 +72,64 @@ async function main() {
         mouse.movementY += e.movementY;
     });
 
-    loop(0, wrapper);
+    posBuffer.updateData();
+    colorBuffer.updateData();
+
+    lightPosBuffer.updateData();
+    lightColorBuffer.updateData();
+
+    // Allows the polygonOffset trickery later
+    Canvas.gl.enable(Canvas.gl.POLYGON_OFFSET_FILL);
+
+    loop(0, 0, mainWrapper, lightingWrapper);
 }
 
-function loop(time, wrapper) {
-    requestAnimationFrame(time => {loop(time, wrapper)});
+/**
+ * @param {number} time 
+ * @param {number} lastTime 
+ * @param {ProgramWrapper} mainWrapper 
+ * @param {ProgramWrapper} lightingWrapper 
+ */
+function loop(time, lastTime, mainWrapper, lightingWrapper) {
+    requestAnimationFrame(now => {loop(now, time, mainWrapper, lightingWrapper)});
 
-    getInput();
+    const deltaTime = time - lastTime;
+
+    getInput(deltaTime);
 
     const cameraMatrix = Mat4.getPerspective(0.5 * Math.PI, Canvas.aspectRatio, 1e-2, 1e+2).rotateX(camera.xRot).rotateY(camera.yRot).transform(camera.xPos, camera.yPos, camera.zPos);
     const modelMatrix = Mat4.getTransformation(0, 0, 0);
 
     const matrix = cameraMatrix.multiply(modelMatrix);
 
-    wrapper.setUniformM4('u_matrix', matrix, true);
+    mainWrapper.setUniformM4('u_matrix', matrix, true);
+    lightingWrapper.setUniformM4('u_matrix', matrix, true);
 
     Canvas.clear(0, 0, 0, 0);
 
-    wrapper.updateDraw();
+    mainWrapper.draw();
+
+    Canvas.gl.depthMask(false); // DON'T write to depth buffer during this - otherwise will mess up further light draws
+    Canvas.gl.depthFunc(Canvas.gl.LEQUAL); // Helps a little with z-fighting
+    // Push light geometry a little towards camera in camera-space
+    // Further reading:
+    // https://stackoverflow.com/a/45317626
+    // https://registry.khronos.org/OpenGL-Refpages/gl4/html/glPolygonOffset.xhtml
+    Canvas.gl.polygonOffset(-0.5, 0);
+
+    lightingWrapper.draw();
+
+    // Reset everything :)
+    Canvas.gl.depthMask(true);
+    Canvas.gl.depthFunc(Canvas.gl.LESS);
+    Canvas.gl.polygonOffset(0, 0);
 }
 
-function getInput() {
-    const movementSpeed = 0.075;
+/**
+ * @param {number} deltaTime
+ */
+function getInput(deltaTime) {
+    const movementSpeed = 0.005 * deltaTime;
     const turningSpeed = 0.0075;
 
     const halfPI = Math.PI * 0.5;

@@ -138,6 +138,22 @@ class Canvas {
             this.gl.disable(this.gl.CULL_FACE);
         }
     }
+
+    /**
+     * @param {boolean} [enabled=true] 
+     */
+    static doBlending(enabled = true) {
+        if (enabled) {
+            this.gl.enable(this.gl.BLEND);
+        } else {
+            this.gl.disable(this.gl.BLEND);
+        }
+    }
+
+    static setBlendingDefault() {
+        this.doBlending();
+        this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
+    }
 }
 
 class ProgramWrapper {

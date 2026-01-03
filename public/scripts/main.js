@@ -115,7 +115,7 @@ function loop(time, lastTime, mainWrapper, lightingWrapper) {
     // Further reading:
     // https://stackoverflow.com/a/45317626
     // https://registry.khronos.org/OpenGL-Refpages/gl4/html/glPolygonOffset.xhtml
-    Canvas.gl.polygonOffset(-0.5, 0);
+    Canvas.gl.polygonOffset(-1, -4);
 
     lightingWrapper.draw();
 
@@ -167,4 +167,56 @@ function getInput(deltaTime) {
     mouse.movementY = 0;
 }
 
-main();
+// main();
+
+// const sect = Sector.fromPointLineData([new Vec2(0, 0)], [new Vec2(0, 0)]);
+// const sect = Sector.fromPointLineData([new Vec2(0, 0), new Vec2(1, 0), new Vec2(0, 1), new Vec2(1, 1)], [new Vec2(0, 1), new Vec2(1, 3), new Vec2(3, 2), new Vec2(2, 0)]);
+/*const sect = Sector.fromPointLineData([
+    new Vec2(2, 0),
+    new Vec2(5, 0),
+    new Vec2(7, 2),
+    new Vec2(7, 5),
+    new Vec2(5, 7),
+    new Vec2(2, 7),
+    new Vec2(0, 5),
+    new Vec2(0, 2),
+    new Vec2(3, 3),
+    new Vec2(4, 3),
+    new Vec2(4, 4),
+    new Vec2(3, 4)
+], [
+    new Vec2(0, 1),
+    new Vec2(1, 2),
+    new Vec2(2, 3),
+    new Vec2(3, 4),
+    new Vec2(4, 5),
+    new Vec2(5, 6),
+    new Vec2(6, 7),
+    new Vec2(7, 0),
+    new Vec2(8, 9),
+    new Vec2(9, 10),
+    new Vec2(10, 11),
+    new Vec2(11, 8),
+    new Vec2(7, 8)
+], 5, 10);*/
+const sect = Sector.fromPointLineData([
+    new Vec2(0, 0),
+    new Vec2(2, 0),
+    new Vec2(4, 0),
+    new Vec2(4, 2),
+    new Vec2(0, 2),
+    new Vec2(2, 1),
+    new Vec2(1, 1),
+    new Vec2(3, 1),
+], [
+    new Vec2(0, 1),
+    new Vec2(1, 2),
+    new Vec2(2, 3),
+    new Vec2(3, 4),
+    new Vec2(4, 0),
+    new Vec2(5, 1),
+    new Vec2(5, 6),
+    new Vec2(5, 7),
+]);
+
+console.log(sect);

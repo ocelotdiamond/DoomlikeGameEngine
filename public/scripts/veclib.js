@@ -120,7 +120,7 @@ class Vec4 extends Float32Array {
     set w(n) {this[3] = n}
 }
 
-class Line2 {
+class Line2D {
     /**
      * @type {Vec2}
      */
@@ -130,14 +130,18 @@ class Line2 {
      */
     point2;
 
-    constructor(x1, y1, x2, y2) {
-        this.point1 = new Vec2(x1, y1);
-        this.point2 = new Vec2(x2, y2);
+    /**
+     * @param {Vec2} p1 
+     * @param {Vec2} p2 
+     */
+    constructor(p1, p2) {
+        this.point1 = p1;
+        this.point2 = p2;
     }
 
     /**
      * Derived from https://stackoverflow.com/a/24392281
-     * @param {Line2} other
+     * @param {Line2D} other
      * @returns {boolean} 
      */
     intersects(other) {
@@ -162,6 +166,19 @@ class Line2 {
         return 0 <= coefficient1 && coefficient1 <= 1 && 0 <= coefficient2 && coefficient2 <= 1;
     }
 
+    /**
+     * https://math.stackexchange.com/a/405981 (Though the math is extremely easy to derive by hand)
+     * @param {Vec2} vec
+     * @returns {boolean} 
+     */
+    contains(vec) {
+        const dx1 = vec.x - this.point1.x;
+        const dx2 = vec.y - this.point1.y;
+        const dy1 = this.point2.x - vec.x;
+        const dy2 = this.point2.y - vec.y;
+        return dy1 * dx2 === dx1 * dy2;
+    }
+
     get x1() {return this.point1.x}
     /**
      * @param {number} n 
@@ -182,6 +199,246 @@ class Line2 {
      * @param {number} n 
      */
     set y2(n) {this.point2.y = n}
+}
+
+class Rect {
+    /**
+     * @type {Vec2}
+     */
+    min;
+    /**
+     * @type {Vec2}
+     */
+    max;
+
+    /**
+     * @param {number} x 
+     * @param {number} y 
+     * @param {number} w
+     * @param {number} h
+     */
+    constructor(x, y, w, h) {
+        this.min = new Vec2(x, y);
+        this.max = new Vec2(x + Math.max(0, w), y + Math.max(0, h));
+    }
+
+    get x() {return this.min.x}
+    /**
+     * @param {number} n
+     */
+    set x(n) {
+        this.max.x += n - this.min.x;
+        this.min.x = n;
+    }
+    get y() {return this.min.y}
+    /**
+     * @param {number} n
+     */
+    set y(n) {
+        this.max.y += n - this.min.y;
+        this.min.y = n;
+    }
+    get w() {return this.max.x - this.min.x}
+    /**
+     * @param {number} n
+     */
+    set w(n) {this.max.x = this.min.x + n}
+    get h() {return this.max.y - this.min.y}
+    /**
+     * @param {number} n
+     */
+    set h(n) {this.max.y = this.min.y + n}
+
+    /**
+     * @param {Rect} other
+     * @returns {boolean}
+     */
+    contains(other) {
+        return this.min.x <= other.min.x &&
+            this.min.y <= other.min.y &&
+            this.max.x >= other.max.x &&
+            this.max.y >= other.max.y;
+    }
+
+    /**
+     * @param {Rect} other
+     * @returns {boolean}
+     */
+    intersects(other) {
+        return this.min.x <= other.max.x &&
+            this.min.y <= other.max.y &&
+            this.max.x >= other.min.x &&
+            this.max.y >= other.min.y;
+    }
+
+    get area() {
+        return this.w * this.h;
+    }
+}
+
+class Polygon {
+    /**
+     * @type {PolygonNode[]}
+     */
+    nodes;
+
+    /**
+     * @param {PolygonNode[]} nodes Nodes of a simple polygon with no holes
+     */
+    constructor(nodes) {
+        this.nodes = nodes;
+    }
+
+    /**
+     * @param {Polygon} other 
+     */
+    merge(other) {
+        const lines = this.getLines();
+        lines.push(...other.getLines());
+
+        let validLineNotFound = true;
+
+        let thisValidNodeIndex = -1;
+        let otherValidNodeIndex = -1;
+
+        for (let thisIndex = 0; thisIndex < this.nodes.length && validLineNotFound; thisIndex++) {
+            for (let otherIndex = 0; otherIndex < other.nodes.length && validLineNotFound; otherIndex++) {
+                const connectingLine = new Line2D(this.nodes[thisIndex].pos, this.nodes[otherIndex].pos);
+                for (let i = 0; i < lines.length; i++) {
+                    if (connectingLine.intersects(lines[i])) {
+                        thisValidNodeIndex = thisIndex;
+                        otherValidNodeIndex = otherIndex;
+                        validLineNotFound = false;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (validLineNotFound) {return}
+
+        // TODO: I'm fairly sure that is not a good enough check, but more testing is needed
+        if (Math.sign(this.getWinding()) === Math.sign(other.getWinding())) {
+            other.invert();
+        }
+
+        const thisValidNodeA = this.nodes[thisValidNodeIndex];
+        const thisValidNodeB = thisValidNodeA.copy();
+
+        const otherValidNodeA = other.nodes[otherValidNodeIndex];
+        const otherValidNodeB = otherValidNodeA.copy();
+
+        thisValidNodeA.setNext(otherValidNodeB);
+        otherValidNodeA.setNext(thisValidNodeB);
+
+        thisValidNodeB.next.last = thisValidNodeB;
+        otherValidNodeB.next.last = otherValidNodeB;
+
+        this.nodes.push(
+            thisValidNodeB,
+            otherValidNodeB,
+            ...other.nodes
+        );
+    }
+
+    /**
+     * Swaps the winding direction of the polygon
+     */
+    invert() {
+        for (let i = 0; i < this.nodes.length; i++) {
+            const node = this.nodes[i];
+            const temp = node.next;
+            node.next = node.last;
+            node.last = temp;
+        }
+    }
+
+    /**
+     * https://stackoverflow.com/a/1165943
+     * @returns {number} < 0 if counter-clockwise, > 0 if clockwise; Twice the enclosed area multiplied by the winding
+     */
+    getWinding() {
+        let sum = 0;
+
+        let currentNode = this.nodes[0];
+        for (let i = 0; i < this.nodes.length; i++) {
+            const nextNode = currentNode.next;
+            const currentPos = currentNode.pos;
+            const nextPos = nextNode.pos;
+            sum += (nextPos.x - currentPos.x) * (nextPos.y + currentPos.y);
+            currentNode = nextNode;
+        }
+
+        return sum;
+    }
+
+    getArea() {
+        return Math.abs(0.5 * this.getWinding());
+    }
+
+    /**
+     * @returns {Line2D[]}
+     */
+    getLines() {
+        const lines = [];
+
+        let currentNode = this.nodes[0];
+        for (let i = 0; i < this.nodes.length; i++) {
+            const nextNode = currentNode.next;
+            lines.push(new Line2D(currentNode.pos, nextNode.pos));
+            currentNode = nextNode;
+        }
+
+        return lines;
+    }
+}
+
+class PolygonNode {
+    /**
+     * @type {PolygonNode}
+     */
+    last = null;
+    /**
+     * @type {PolygonNode}
+     */
+    next = null;
+    /**
+     * @type {Vec2}
+     */
+    pos;
+
+    /**
+     * @param {Vec2} pos 
+     */
+    constructor(pos) {
+        this.pos = pos;
+    }
+
+    /**
+     * @returns {PolygonNode}
+     */
+    copy() {
+        const node = new PolygonNode(this.pos);
+        node.next = this.next;
+        node.last = this.last;
+        return node;
+    }
+
+    /**
+     * @param {PolygonNode} node 
+     */
+    setNext(node) {
+        this.next = node;
+        node.last = this;
+    }
+
+    /**
+     * @param {PolygonNode} node 
+     */
+    setLast(node) {
+        this.last = node;
+        node.next = this;
+    }
 }
 
 class Mat2 extends Float32Array {

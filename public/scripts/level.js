@@ -77,7 +77,7 @@ class Sector {
         /**
          * @type {SectorNodeData[][]}
          */
-        const polygonDataLists = [];
+        let polygonDataLists = [];
 
         for (let nodeIndex = 0; nodeIndex < nodeData.length; nodeIndex++) {
             if (nodeData[nodeIndex].tag !== SectorNodeData.UNEXPLORED) {
@@ -179,6 +179,8 @@ class Sector {
         let largestPolygonIndex = -1;
         let maxPolygonArea = -1;
 
+        const polygonAreas = [];
+
         for (let i = 0; i < polygonDataLists.length; i++) {
             const boundingBox = new Rect(Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, 0, 0);
             boundingBox.max.x = Number.NEGATIVE_INFINITY;
@@ -201,7 +203,15 @@ class Sector {
                 largestPolygonIndex = i;
                 maxPolygonArea = area;
             }
+
+            polygonAreas.push(area);
         }
+
+        const polygonAreaContainers = polygonDataLists.map((value, index) => ({polyData: value, area: polygonAreas[index]}));
+
+        polygonAreaContainers.sort((a, b) => b.area - a.area);
+
+        polygonDataLists = polygonAreaContainers.map(value => value.polyData);
 
         const polygons = [];
 

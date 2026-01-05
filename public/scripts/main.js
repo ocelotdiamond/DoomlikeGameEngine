@@ -15,8 +15,7 @@ let mouse = {
 
 async function main() {
     const mainWrapper = await Canvas.createProgramFromURLs('shaders/color.vert', 'shaders/color.frag');
-    const level0 = await Level.loadFromFile('levels/00.json');
-    //const level1 = await Level.loadFromFile('levels/01.json');
+    const level = await Level.loadFromFile('levels/00.json');
 
     Canvas.doBackfaceCulling();
     Canvas.doDepthTest();
@@ -25,18 +24,13 @@ async function main() {
     const posBuffer = mainWrapper.getBuffer('a_position', 3, true);
     const colorBuffer = mainWrapper.getBuffer('a_color', 4, true);
 
-    const level0Mesh = level0.mesh;
-    // const level1Mesh = level1.mesh;
+    const levelMesh = level.mesh;
 
-    // level1Mesh.transform(Mat4.getTransformation(10, 0, 0));
+    levelMesh.transform(Mat4.getTransformation(-9, -2, -9));
 
-    // level0Mesh.combine(level1Mesh);
+    posBuffer.push(...levelMesh.flatten());
 
-    level0Mesh.transform(Mat4.getTransformation(-9, -2, -9));
-
-    posBuffer.push(...level0Mesh.flatten());
-
-    for (let i = 0; i < level0Mesh.length; i++) {
+    for (let i = 0; i < levelMesh.length; i++) {
         const color = [Math.random(), Math.random(), Math.random(), 1];
         colorBuffer.push(...color);
         colorBuffer.push(...color);
@@ -132,53 +126,5 @@ function getInput(deltaTime) {
     mouse.movementX = 0;
     mouse.movementY = 0;
 }
-
-/*const sect = Sector.fromPointLineData([
-    new Vec2(2, 0),
-    new Vec2(5, 0),
-    new Vec2(7, 2),
-    new Vec2(7, 5),
-    new Vec2(5, 7),
-    new Vec2(2, 7),
-    new Vec2(0, 5),
-    new Vec2(0, 2),
-    new Vec2(3, 3),
-    new Vec2(4, 3),
-    new Vec2(4, 4),
-    new Vec2(3, 4)
-], [
-    new Vec2(7, 0),
-    new Vec2(6, 7),
-    new Vec2(5, 6),
-    new Vec2(4, 5),
-    new Vec2(3, 4),
-    new Vec2(2, 3),
-    new Vec2(1, 2),
-    new Vec2(0, 1),
-    new Vec2(11, 8),
-    new Vec2(10, 11),
-    new Vec2(9, 10),
-    new Vec2(8, 9),
-], 0, 8);*/
-
-/*const sect = Sector.fromPointLineData([
-    new Vec2(0, 0),
-    new Vec2(2, 0),
-    new Vec2(4, 0),
-    new Vec2(4, 2),
-    new Vec2(0, 2),
-    new Vec2(2, 1),
-    new Vec2(1, 1),
-    new Vec2(3, 1),
-], [
-    new Vec2(0, 1),
-    new Vec2(1, 2),
-    new Vec2(2, 3),
-    new Vec2(3, 4),
-    new Vec2(4, 0),
-    new Vec2(5, 1),
-    new Vec2(5, 6),
-    new Vec2(5, 7),
-]);*/
 
 main();

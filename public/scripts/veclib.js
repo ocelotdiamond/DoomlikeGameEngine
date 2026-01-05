@@ -29,11 +29,77 @@ class Vec2 extends Float32Array {
     }
 
     /**
+     * @param {Mat3} mat 
+     */
+    multiplyM3(mat) {
+        const v0 = this[0];
+        const v1 = this[1];
+        
+        const iz = 1 / (v0 * mat[2] + v1 * mat[5] + mat[8]);
+
+        this[0] = (v0 * mat[0] + v1 * mat[3] + mat[6]) * iz;
+        this[1] = (v0 * mat[1] + v1 * mat[4] + mat[7]) * iz;
+    }
+
+    /**
+     * @param {Mat4} mat 
+     * @returns {Vec3}
+     */
+    multiplyM4(mat) {
+        const v0 = this[0];
+        const v1 = this[1];
+        
+        const iw = 1 / (v0 * mat[3] + v1 * mat[7] + mat[15]);
+
+        const a = (v0 * mat[0] + v1 * mat[4] + mat[12]) * iw;
+        const b = (v0 * mat[1] + v1 * mat[5] + mat[13]) * iw;
+        const c = (v0 * mat[2] + v1 * mat[6] + mat[14]) * iw;
+
+        return new Vec3(a, b, c);
+    }
+
+    /**
      * @param {number} n 
      */
     multiplyScalar(n) {
         this[0] *= n;
         this[1] *= n;
+    }
+
+    get sqLength() {
+        return Math.sqrt(this[0] * this[0] + this[1] * this[1]);
+    }
+
+    get length() {
+        return Math.sqrt(this[0] * this[0] + this[1] * this[1]);
+    }
+
+    /**
+     * @param {Vec2} other 
+     * @returns {number}
+     */
+    sqDistance(other) {
+        const dx = this[0] - other[0];
+        const dy = this[1] - other[1];
+        return dx * dx + dy * dy;
+    }
+
+    /**
+     * @param {Vec2} other 
+     * @returns {number}
+     */
+    distance(other) {
+        const dx = this[0] - other[0];
+        const dy = this[1] - other[1];
+        return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    /**
+     * @param {Vec2} other 
+     * @returns {number}
+     */
+    dot(other) {
+        return this.x * other.x + this.y * other.y;
     }
 
     get x() {return this[0]}
@@ -46,6 +112,96 @@ class Vec2 extends Float32Array {
      * @param {number} n 
      */
     set y(n) {this[1] = n}
+
+    /**
+     * @returns {Vec2}
+     */
+    copy() {
+        return new Vec2(this[0], this[1]);
+    }
+}
+
+class Vec3 extends Float32Array {
+    /**
+     * @param {number} a 
+     * @param {number} b 
+     * @param {number} c 
+     */
+    constructor(a, b, c) {
+        super(3)
+        this[0] = a;
+        this[1] = b;
+        this[2] = c;
+    }
+
+    /**
+     * @param {Vec3} vector 
+     */
+    add(vector) {
+        this[0] += vector[0];
+        this[1] += vector[1];
+        this[2] += vector[2];
+    }
+
+    /**
+     * @param {Mat3} mat 
+     */
+    multiply(mat) {
+        const v0 = this[0];
+        const v1 = this[1];
+        const v2 = this[1];
+
+        this[0] = v0 * mat[0] + v1 * mat[3] + v2 * mat[6];
+        this[1] = v0 * mat[1] + v1 * mat[4] + v2 * mat[7];
+        this[2] = v0 * mat[2] + v1 * mat[5] + v2 * mat[8];
+    }
+
+    /**
+     * @param {Mat4} mat 
+     */
+    multiplyM4(mat) {
+        const v0 = this[0];
+        const v1 = this[1];
+        const v2 = this[2];
+
+        const iw = 1 / (v0 * mat[3] + v1 * mat[7] + v2 * mat[11] + mat[15]);
+
+        this[0] = (v0 * mat[0] + v1 * mat[4] + v2 * mat[8] + mat[12]) * iw;
+        this[1] = (v0 * mat[1] + v1 * mat[5] + v2 * mat[9] + mat[13]) * iw;
+        this[2] = (v0 * mat[2] + v1 * mat[6] + v2 * mat[10] + mat[14]) * iw;
+    }
+
+    /**
+     * @param {number} n 
+     */
+    multiplyScalar(n) {
+        this[0] *= n;
+        this[1] *= n;
+        this[2] *= n;
+    }
+
+    get x() {return this[0]}
+    /**
+     * @param {number} n 
+     */
+    set x(n) {this[0] = n}
+    get y() {return this[1]}
+    /**
+     * @param {number} n 
+     */
+    set y(n) {this[1] = n}
+    get z() {return this[2]}
+    /**
+     * @param {number} n 
+     */
+    set z(n) {this[2] = n}
+
+    /**
+     * @returns {Vec3}
+     */
+    copy() {
+        return new Vec3(this[0], this[1], this[2]);
+    }
 }
 
 class Vec4 extends Float32Array {
@@ -118,6 +274,13 @@ class Vec4 extends Float32Array {
      * @param {number} n 
      */
     set w(n) {this[3] = n}
+
+    /**
+     * @returns {Vec4}
+     */
+    copy() {
+        return new Vec4(this[0], this[1], this[2], this[3]);
+    }
 }
 
 class Line2D {
@@ -163,7 +326,7 @@ class Line2D {
         const coefficient1 = ((oy2 - oy1) * (ox2 - tx1) + (ox1 - ox2) * (oy2 - ty1)) / determinant;
         const coefficient2 = ((ty1 - ty2) * (ox2 - tx1) + (tx2 - tx1) * (oy2 - ty1)) / determinant;
 
-        return 0 <= coefficient1 && coefficient1 <= 1 && 0 <= coefficient2 && coefficient2 <= 1;
+        return 0 < coefficient1 && coefficient1 < 1 && 0 < coefficient2 && coefficient2 < 1;
     }
 
     /**
@@ -172,11 +335,69 @@ class Line2D {
      * @returns {boolean} 
      */
     contains(vec) {
+        const dx = this.point2.x - this.point1.x;
+        const dy = this.point2.y - this.point1.y;
+
         const dx1 = vec.x - this.point1.x;
-        const dx2 = vec.y - this.point1.y;
-        const dy1 = this.point2.x - vec.x;
+        const dy1 = vec.y - this.point1.y;
+        const dx2 = this.point2.x - vec.x;
         const dy2 = this.point2.y - vec.y;
-        return dy1 * dx2 === dx1 * dy2;
+
+        const sqSegmentLength = dx * dx + dy * dy;
+        const sqDistance = dx1 * dx1 + dx2 * dx2;
+
+        return dy1 * dx2 === dx1 * dy2 && sqDistance <= sqSegmentLength;
+    }
+
+    /**
+     * Same as `contains()`, except excludes points on vertexes
+     * @param {Vec2} vec
+     * @returns {boolean} 
+     */
+    strictContains(vec) {
+        const dx = this.point2.x - this.point1.x;
+        const dy = this.point2.y - this.point1.y;
+
+        const dx1 = vec.x - this.point1.x;
+        const dy1 = vec.y - this.point1.y;
+        const dx2 = this.point2.x - vec.x;
+        const dy2 = this.point2.y - vec.y;
+
+        const sqSegmentLength = dx * dx + dy * dy;
+        const sqDistance = dx1 * dx1 + dx2 * dx2;
+
+        return dy1 * dx2 === dx1 * dy2 && sqDistance < sqSegmentLength && sqDistance > 0;
+    }
+
+    /**
+     * @param {number} startZ
+     * @param {number} endZ
+     * @returns {Mesh3D}
+     */
+    extrude(startZ, endZ) {
+        const p00 = new Vec3(this.point1.x, this.point1.y, startZ);
+        const p10 = new Vec3(this.point2.x, this.point2.y, startZ);
+        const p01 = new Vec3(this.point1.x, this.point1.y, endZ);
+        const p11 = new Vec3(this.point2.x, this.point2.y, endZ);
+
+        return new Mesh3D([
+            new Triangle3D(p00, p01, p10.copy()),
+            new Triangle3D(p10, p01.copy(), p11)
+        ]);
+    }
+
+    get sqLength() {
+        const dx = this.point2.x - this.point1.x;
+        const dy = this.point2.y - this.point1.y;
+
+        return dx * dx + dy * dy;
+    }
+
+    get length() {
+        const dx = this.point2.x - this.point1.x;
+        const dy = this.point2.y - this.point1.y;
+
+        return Math.sqrt(dx * dx + dy * dy);
     }
 
     get x1() {return this.point1.x}
@@ -199,6 +420,212 @@ class Line2D {
      * @param {number} n 
      */
     set y2(n) {this.point2.y = n}
+}
+
+class Line3D {
+    /**
+     * @type {Vec3}
+     */
+    point1;
+    /**
+     * @type {Vec3}
+     */
+    point2;
+
+    /**
+     * @param {Vec3} p1 
+     * @param {Vec3} p2 
+     */
+    constructor(p1, p2) {
+        this.point1 = p1;
+        this.point2 = p2;
+    }
+
+    get x1() {return this.point1.x}
+    /**
+     * @param {number} n 
+     */
+    set x1(n) {this.point1.x = n}
+    get y1() {return this.point1.y}
+    /**
+     * @param {number} n 
+     */
+    set y1(n) {this.point1.y = n}
+    get z1() {return this.point1.z}
+    /**
+     * @param {number} n 
+     */
+    set z1(n) {this.point1.z = n}
+    get x2() {return this.point2.x}
+    /**
+     * @param {number} n 
+     */
+    set x2(n) {this.point2.x = n}
+    get y2() {return this.point2.y}
+    /**
+     * @param {number} n 
+     */
+    set y2(n) {this.point2.y = n}
+    get z2() {return this.point2.z}
+    /**
+     * @param {number} n 
+     */
+    set z2(n) {this.point2.z = n}
+}
+
+class Triangle2D {
+    /**
+     * @type {Vec2}
+     */
+    point1;
+    /**
+     * @type {Vec2}
+     */
+    point2;
+    /**
+     * @type {Vec2}
+     */
+    point3;
+
+    /**
+     * @param {Vec2} p1 
+     * @param {Vec2} p2 
+     * @param {Vec2} p3 
+     */
+    constructor(p1, p2, p3) {
+        this.point1 = p1;
+        this.point2 = p2;
+        this.point3 = p3;
+    }
+
+    /**
+     * Swaps the winding direction of the triangle
+     */
+    invert() {
+        const temp = this.point1;
+        this.point1 = this.point3;
+        this.point3 = temp;
+    }
+
+    /**
+     * https://stackoverflow.com/a/9755252
+     * @param {Vec2} vec
+     * @returns {boolean} 
+     */
+    contains(vec) {
+        const as_x = vec.x - this.point1.x;
+        const as_y = vec.y - this.point1.y;
+
+        const s_ab = (this.point2.x - this.point1.x) * as_y - (this.point2.y - this.point1.y) * as_x > 0;
+
+        if ((this.point3.x - this.point1.x) * as_y - (this.point3.y - this.point1.y) * as_x > 0 === s_ab) { 
+            return false;
+        }
+        if ((this.point3.x - this.point2.x) * (vec.y - this.point2.y) - (this.point3.y - this.point2.y)*(vec.x - this.point2.x) > 0 !== s_ab) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Same as `contains()`, except excludes points on edges
+     * @param {Vec2} vec
+     * @returns {boolean} 
+     */
+    strictContains(vec) {
+        const as_x = vec.x - this.point1.x;
+        const as_y = vec.y - this.point1.y;
+
+        const s_ab = (this.point2.x - this.point1.x) * as_y - (this.point2.y - this.point1.y) * as_x >= 0;
+
+        if ((this.point3.x - this.point1.x) * as_y - (this.point3.y - this.point1.y) * as_x >= 0 === s_ab) { 
+            return false;
+        }
+        if ((this.point3.x - this.point2.x) * (vec.y - this.point2.y) - (this.point3.y - this.point2.y)*(vec.x - this.point2.x) >= 0 !== s_ab) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * https://stackoverflow.com/a/1165943
+     * @returns {number} < 0 if counter-clockwise, > 0 if clockwise; Twice the enclosed area multiplied by the winding
+     */
+    get winding() {
+        return (this.point2.x - this.point1.x) * (this.point2.y + this.point1.y) + 
+            (this.point3.x - this.point2.x) * (this.point3.y + this.point2.y) +
+            (this.point1.x - this.point3.x) * (this.point1.y + this.point3.y);
+    }
+
+    /**
+     * @returns {number} The angle between `point1` and `point3` where `point2` is the middle vertex
+     */
+    getCentralAngle() {
+        let theta = Math.atan2(this.point3.y - this.point2.y, this.point3.x - this.point2.x) - Math.atan2(this.point1.y - this.point2.y, this.point1.x - this.point2.x);
+
+        if (theta < -Math.PI) {
+            theta += Math.PI * 2;
+        }
+
+        return theta;
+    }
+
+    /**
+     * @returns {Triangle2D}
+     */
+    copy() {
+        return new Triangle2D(
+            this.point1.copy(),
+            this.point2.copy(),
+            this.point3.copy()
+        );
+    }
+}
+
+class Triangle3D {
+    /**
+     * @type {Vec3}
+     */
+    point1;
+    /**
+     * @type {Vec3}
+     */
+    point2;
+    /**
+     * @type {Vec3}
+     */
+    point3;
+
+    /**
+     * @param {Vec3} p1 
+     * @param {Vec3} p2 
+     * @param {Vec3} p3 
+     */
+    constructor(p1, p2, p3) {
+        this.point1 = p1;
+        this.point2 = p2;
+        this.point3 = p3;
+    }
+
+    /**
+     * Swaps the winding direction of the triangle
+     */
+    invert() {
+        const temp = this.point1;
+        this.point1 = this.point3;
+        this.point3 = temp;
+    }
+
+    /**
+     * @returns {Triangle3D}
+     */
+    copy() {
+        return new Triangle3D(
+            this.point1.copy(),
+            this.point2.copy(),
+            this.point3.copy()
+        );
+    }
 }
 
 class Rect {
@@ -281,12 +708,147 @@ class Polygon {
      * @type {PolygonNode[]}
      */
     nodes;
+    /**
+     * @type {Mesh2D|null}
+     */
+    cachedMesh = null;
 
     /**
      * @param {PolygonNode[]} nodes Nodes of a simple polygon with no holes
      */
     constructor(nodes) {
         this.nodes = nodes;
+    }
+
+    get mesh() {
+        return this.cachedMesh ?? this.toMesh();
+    }
+
+    /**
+     * @returns {Mesh2D}
+     */
+    toMesh() {
+        const winding = this.winding;
+
+        const nodes = this.copyNodes();
+        let nodeCount = nodes.length;
+
+        const triangles = [];
+
+        let currentNode = nodes[0];
+
+        let iterations = nodeCount;
+
+        while (nodeCount > 3 && iterations > 0) {
+            const triangle = this.isEar(currentNode, nodeCount, winding > 0);
+
+            if (triangle !== null) {
+                triangles.push(triangle);
+                currentNode.remove();
+                nodeCount--;
+                currentNode = currentNode.last;
+                iterations += nodeCount;
+            } else {
+                currentNode = currentNode.next;
+            }
+
+            iterations--;
+        }
+
+        if (iterations === 0) {
+            throw new Error('Encountered polygon that cannot have a mesh generated');
+        }
+
+        triangles.push(new Triangle2D(currentNode.pos, currentNode.next.pos, currentNode.next.next.pos));
+
+        const mesh = new Mesh2D(triangles);
+
+        this.cachedMesh = mesh;
+
+        return mesh;
+    }
+
+    /**
+     * @param {PolygonNode} node 
+     * @param {number} nodeCount 
+     * @param {boolean} isClockwise 
+     * @returns {Triangle2D|null} Returns the triangle if the node represents an ear, otherwise returns null
+     */
+    isEar(node, nodeCount, isClockwise) {
+        const nextNode = node.next;
+        const lastNode = node.last;
+
+        const triangle = new Triangle2D(lastNode.pos, node.pos, nextNode.pos);
+        const theta = triangle.getCentralAngle();
+
+        if (isClockwise && (theta >= Math.PI || theta <= 0) || !isClockwise && (theta <= -Math.PI || theta >= 0)) {
+            return null;
+        }
+
+        let currentNode = nextNode.next;
+
+        for (let i = 0; i < nodeCount - 3; i++) {
+            if (triangle.strictContains(currentNode.pos)) {
+                return null;
+            }
+            currentNode = currentNode.next;
+        }
+
+        return triangle;
+    }
+
+    removeCollinearVertexes() {
+        const vertexCount = this.nodes.length;
+        let currentNode = this.nodes[0];
+
+        this.nodes = [];
+
+        for (let i = 0; i < vertexCount; i++) {
+            const nextNode = currentNode.next;
+            const line = new Line2D(currentNode.last.pos, nextNode.pos);
+
+            if (line.contains(currentNode.pos)) {
+                currentNode.remove();
+            } else {
+                this.nodes.push(currentNode);
+            }
+
+            currentNode = nextNode;
+        }
+    }
+
+    /**
+     * Sorts the `nodes` array
+     */
+    sortNodes() {
+        const nodes = [];
+        let currentNode = this.nodes[0];
+
+        for (let i = 0; i < this.nodes.length; i++) {
+            nodes.push(currentNode);
+            currentNode = currentNode.next;
+        }
+
+        this.nodes = nodes;
+    }
+
+    /**
+     * @returns {PolygonNode[]} Sorted copy of nodes
+     */
+    copyNodes() {
+        const nodes = [];
+        let currentNode = this.nodes[0];
+
+        for (let i = 0; i < this.nodes.length; i++) {
+            nodes.push(currentNode.copy());
+            currentNode = currentNode.next;
+        }
+
+        for (let i = 0; i < nodes.length; i++) {
+            nodes[i].setNext(nodes[(i + 1) % nodes.length]);
+        }
+
+        return nodes;
     }
 
     /**
@@ -305,7 +867,7 @@ class Polygon {
             for (let otherIndex = 0; otherIndex < other.nodes.length && validLineNotFound; otherIndex++) {
                 const connectingLine = new Line2D(this.nodes[thisIndex].pos, this.nodes[otherIndex].pos);
                 for (let i = 0; i < lines.length; i++) {
-                    if (connectingLine.intersects(lines[i])) {
+                    if (!connectingLine.intersects(lines[i])) {
                         thisValidNodeIndex = thisIndex;
                         otherValidNodeIndex = otherIndex;
                         validLineNotFound = false;
@@ -318,7 +880,7 @@ class Polygon {
         if (validLineNotFound) {return}
 
         // TODO: I'm fairly sure that is not a good enough check, but more testing is needed
-        if (Math.sign(this.getWinding()) === Math.sign(other.getWinding())) {
+        if (Math.sign(this.winding) === Math.sign(other.winding)) {
             other.invert();
         }
 
@@ -357,7 +919,7 @@ class Polygon {
      * https://stackoverflow.com/a/1165943
      * @returns {number} < 0 if counter-clockwise, > 0 if clockwise; Twice the enclosed area multiplied by the winding
      */
-    getWinding() {
+    get winding() {
         let sum = 0;
 
         let currentNode = this.nodes[0];
@@ -372,8 +934,8 @@ class Polygon {
         return sum;
     }
 
-    getArea() {
-        return Math.abs(0.5 * this.getWinding());
+    get area() {
+        return Math.abs(0.5 * this.winding);
     }
 
     /**
@@ -390,6 +952,13 @@ class Polygon {
         }
 
         return lines;
+    }
+
+    /**
+     * @returns {number}
+     */
+    get triangleCount() {
+        return this.mesh.length;
     }
 }
 
@@ -439,6 +1008,210 @@ class PolygonNode {
         this.last = node;
         node.next = this;
     }
+
+    /**
+     * @returns {PolygonNode}
+     */
+    remove() {
+        this.next.last = this.last;
+        this.last.next = this.next;
+        return this;
+    }
+}
+
+class Mesh2D {
+    triangles;
+
+    /**
+     * @param {Triangle2D[]} triangles 
+     */
+    constructor(triangles) {
+        this.triangles = triangles;
+    }
+
+    /**
+     * @param {Triangle2D} triangle 
+     */
+    add(triangle) {
+        this.triangles.push(triangle);
+    }
+
+    /**
+     * @param {Triangle2D[]} triangles
+     */
+    push(...triangles) {
+        this.triangles.push(...triangles);
+    }
+
+    /**
+     * @param {Mesh2D} mesh 
+     */
+    combine(mesh) {
+        this.triangles.push(...mesh.triangles);
+    }
+
+    /**
+     * Swaps the winding direction of all triangles in the mesh
+     */
+    invert() {
+        for (let i = 0; i < this.triangles.length; i++) {
+            this.triangles[i].invert();
+        }
+    }
+
+    /**
+     * @returns {Mesh2D}
+     */
+    copy() {
+        const triangles = [];
+        for (let i = 0; i < this.triangles.length; i++) {
+            triangles.push(this.triangles[i].copy());
+        }
+        return new Mesh2D(triangles);
+    }
+
+    /**
+     * @param {Mat3} matrix 
+     */
+    transform(matrix) {
+        for (let i = 0; i < this.triangles.length; i++) {
+            const triangle = this.triangles[i];
+
+            triangle.point1.multiplyM3(matrix);
+            triangle.point2.multiplyM3(matrix);
+            triangle.point3.multiplyM3(matrix);
+        }
+    }
+
+    /**
+     * @returns {number[]}
+     */
+    flatten() {
+        const arr = [];
+        for (let i = 0; i < this.triangles.length; i++) {
+            const triangle = this.triangles[i];
+            arr.push(
+                triangle.point1.x, triangle.point1.y,
+                triangle.point2.x, triangle.point2.y,
+                triangle.point3.x, triangle.point3.y
+            );
+        }
+        return arr;
+    }
+
+    get length() {
+        return this.triangles.length;
+    }
+}
+
+class Mesh3D {
+    /**
+     * @type {Triangle3D[]}
+     */
+    triangles;
+
+    /**
+     * @param {Triangle3D[]} triangles 
+     */
+    constructor(triangles) {
+        this.triangles = triangles;
+    }
+
+    /**
+     * @param {Mesh2D} mesh 
+     * @param {Mat4} matrix 
+     * @returns {Mesh3D}
+     */
+    static fromMesh2D(mesh, matrix = Mat4.identity) {
+        const inTriangles = mesh.triangles;
+        const outTriangles = [];
+
+        for (let i = 0; i < inTriangles.length; i++) {
+            const triangle = inTriangles[i];
+
+            outTriangles.push(new Triangle3D(
+                triangle.point1.multiplyM4(matrix),
+                triangle.point2.multiplyM4(matrix),
+                triangle.point3.multiplyM4(matrix)
+            ));
+        }
+
+        return new this(outTriangles);
+    }
+
+    /**
+     * @param {Triangle3D} triangle 
+     */
+    add(triangle) {
+        this.triangles.push(triangle);
+    }
+
+    /**
+     * @param {Triangle3D[]} triangles
+     */
+    push(...triangles) {
+        this.triangles.push(...triangles);
+    }
+
+    /**
+     * @param {Mesh3D} mesh 
+     */
+    combine(mesh) {
+        this.triangles.push(...mesh.triangles);
+    }
+
+    /**
+     * Swaps the winding direction of all triangles in the mesh
+     */
+    invert() {
+        for (let i = 0; i < this.triangles.length; i++) {
+            this.triangles[i].invert();
+        }
+    }
+
+    /**
+     * @returns {Mesh3D}
+     */
+    copy() {
+        const triangles = [];
+        for (let i = 0; i < this.triangles.length; i++) {
+            triangles.push(this.triangles[i].copy());
+        }
+        return new Mesh3D(triangles);
+    }
+
+    /**
+     * @param {Mat4} matrix 
+     */
+    transform(matrix) {
+        for (let i = 0; i < this.triangles.length; i++) {
+            const triangle = this.triangles[i];
+
+            triangle.point1.multiplyM4(matrix);
+            triangle.point2.multiplyM4(matrix);
+            triangle.point3.multiplyM4(matrix);
+        }
+    }
+
+    /**
+     * @returns {number[]}
+     */
+    flatten() {
+        const arr = [];
+        for (let i = 0; i < this.triangles.length; i++) {
+            const triangle = this.triangles[i];
+            arr.push(
+                triangle.point1.x, triangle.point1.y, triangle.point1.z,
+                triangle.point2.x, triangle.point2.y, triangle.point2.z,
+                triangle.point3.x, triangle.point3.y, triangle.point3.z
+            );
+        }
+        return arr;
+    }
+
+    get length() {
+        return this.triangles.length;
+    }
 }
 
 class Mat2 extends Float32Array {
@@ -477,6 +1250,127 @@ class Mat2 extends Float32Array {
         this[3] = o10 * t01 + o11 * t11;
 
         return this;
+    }
+}
+
+class Mat3 extends Float32Array {
+    constructor() {
+        super(9);
+    }
+
+    static get zero() {
+        return new this();
+    }
+
+    static get identity() {
+        const matrix = new this();
+        matrix[0] = 1;
+        matrix[4] = 1;
+        matrix[8] = 1;
+        return matrix;
+    }
+
+    /**
+     * @param {number} tx 
+     * @param {number} ty 
+     * @returns {Mat3}
+     */
+    static getTransformation(tx, ty) {
+        const matrix = this.identity;
+        matrix[6] = tx;
+        matrix[7] = ty;
+        return matrix;
+    }
+
+    /**
+     * @param {number} theta 
+     * @returns {Mat3}
+     */
+    static getRotation(theta) {
+        const cosTheta = Math.cos(theta);
+        const sinTheta = Math.sin(theta);
+
+        const matrix = this.identity;
+        matrix[0] = cosTheta;
+        matrix[1] = -sinTheta;
+        matrix[3] = sinTheta;
+        matrix[4] = cosTheta;
+        return matrix;
+    }
+
+    /**
+     * @param {number} sx 
+     * @param {number} sy 
+     * @returns {Mat3}
+     */
+    static getDilation(sx, sy) {
+        const matrix = this.identity;
+        matrix[0] = sx;
+        matrix[4] = sy;
+        return matrix;
+    }
+
+    /**
+     * @param {Mat3} other 
+     * @returns {Mat3}
+     */
+    multiply(other) {
+        const t00 = this[0];
+        const t01 = this[1];
+        const t02 = this[2];
+        const t10 = this[3];
+        const t11 = this[4];
+        const t12 = this[5];
+        const t20 = this[6];
+        const t21 = this[7];
+        const t22 = this[8];
+        const o00 = other[0];
+        const o01 = other[1];
+        const o02 = other[2];
+        const o10 = other[3];
+        const o11 = other[4];
+        const o12 = other[5];
+        const o20 = other[6];
+        const o21 = other[7];
+        const o22 = other[8];
+
+        this[0] = o00 * t00 + o01 * t10 + o02 * t20;
+        this[1] = o00 * t01 + o01 * t11 + o02 * t21;
+        this[2] = o00 * t02 + o01 * t12 + o02 * t22;
+        this[3] = o10 * t00 + o11 * t10 + o12 * t20;
+        this[4] = o10 * t01 + o11 * t11 + o12 * t21;
+        this[5] = o10 * t02 + o11 * t12 + o12 * t22;
+        this[6] = o20 * t00 + o21 * t10 + o22 * t20;
+        this[7] = o20 * t01 + o21 * t11 + o22 * t21;
+        this[8] = o20 * t02 + o21 * t12 + o22 * t22;
+
+        return this;
+    }
+
+    /**
+     * @param {number} tx 
+     * @param {number} ty 
+     * @returns {Mat3}
+     */
+    transform(tx, ty) {
+        return this.multiply(Mat3.getTransformation(tx, ty));
+    }
+
+    /**
+     * @param {number} theta 
+     * @returns {Mat3}
+     */
+    rotate(theta) {
+        return this.multiply(Mat3.getRotation(theta));
+    }
+
+    /**
+     * @param {number} sx 
+     * @param {number} sy 
+     * @returns {Mat3}
+     */
+    dilate(sx, sy, sz) {
+        return this.multiply(Mat3.getDilation(sx, sy));
     }
 }
 
@@ -653,8 +1547,7 @@ class Mat4 extends Float32Array {
      * @returns {Mat4}
      */
     transform(tx, ty, tz) {
-        this.multiply(Mat4.getTransformation(tx, ty, tz));
-        return this;
+        return this.multiply(Mat4.getTransformation(tx, ty, tz));
     }
 
     /**
@@ -662,8 +1555,7 @@ class Mat4 extends Float32Array {
      * @returns {Mat4}
      */
     rotateX(theta) {
-        this.multiply(Mat4.getRotationX(theta));
-        return this;
+        return this.multiply(Mat4.getRotationX(theta));
     }
 
     /**
@@ -671,8 +1563,7 @@ class Mat4 extends Float32Array {
      * @returns {Mat4}
      */
     rotateY(theta) {
-        this.multiply(Mat4.getRotationY(theta));
-        return this;
+        return this.multiply(Mat4.getRotationY(theta));
     }
 
     /**
@@ -680,8 +1571,7 @@ class Mat4 extends Float32Array {
      * @returns {Mat4}
      */
     rotateZ(theta) {
-        this.multiply(Mat4.getRotationZ(theta));
-        return this;
+        return this.multiply(Mat4.getRotationZ(theta));
     }
 
     /**
@@ -691,7 +1581,6 @@ class Mat4 extends Float32Array {
      * @returns {Mat4}
      */
     dilate(sx, sy, sz) {
-        this.multiply(Mat4.getDilation(sx, sy, sz));
-        return this;
+        return this.multiply(Mat4.getDilation(sx, sy, sz));
     }
 }

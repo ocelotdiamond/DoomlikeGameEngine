@@ -2,12 +2,74 @@ class Level {
     /**
      * @type {Sector[]}
      */
-    sectors = [];
+    sectors;
+    /**
+     * @type {Mesh3D}
+     */
+    mesh;
 
     /**
-     * @param {Object} levelData 
+     * @param {Sector[]} sectors 
+     * @param {Mesh3D} mesh 
      */
-    static load(levelData) {}
+    constructor(sectors, mesh) {
+        this.sectors = sectors;
+        this.mesh = mesh;
+    }
+
+    /**
+     * @param {*} levelData 
+     * @returns {Level}
+     */
+    static load(levelData) {
+        const sectorData = levelData.sectors;
+
+        const sectors = [];
+        const levelMesh = new Mesh3D([]);
+
+        for (let i = 0; i < sectorData.length; i++) {
+            const sectorDatum = sectorData[i];
+
+            try {
+                const sectorPoints = sectorDatum.points;
+                const points = [];
+
+                for (let i = 0; i < sectorPoints.length; i += 2) {
+                    points.push(new Vec2(sectorPoints[i], sectorPoints[i + 1]));
+                }
+
+                const sectorLines = sectorDatum.lines;
+                const lines = [];
+
+                for (let i = 0; i < sectorLines.length; i += 2) {
+                    lines.push(new Vec2(sectorLines[i], sectorLines[i + 1]));
+                }
+
+                const sector = Sector.fromPointLineData(points, lines, sectorDatum.floorHeight, sectorDatum.sectorHeight);
+
+                if (sector) {
+                    sectors.push(sector);
+                }
+            } catch (err) {
+                console.warn('Sector load failed!\n' + err);
+            }
+        }
+
+        for (let i = 0; i < sectors.length; i++) {
+            levelMesh.combine(sectors[i].getMesh());
+        }
+
+        return new Level(sectors, levelMesh);
+    }
+
+    /**
+     * @param {string} link 
+     * @returns {Promise<Level>}
+     */
+    static async loadFromFile(link) {
+        const levelJSON = await (await fetch(link)).json();
+        return this.load(levelJSON);
+    }
 }
 
 class Sector {
@@ -18,27 +80,71 @@ class Sector {
     /**
      * @type {number}
      */
-    ceilingHeight;
+    sectorHeight;
     /**
-     * @type {Line2D}
+     * @type {Line2D[]}
      */
     wallData;
     /**
      * @type {Polygon}
      */
     floorData;
+    /**
+     * @type {Mesh3D|null}
+     */
+    cachedMesh = null;
 
     /**
      * @param {number} floorHeight 
      * @param {number} ceilingHeight 
-     * @param {Line2D} wallData 
+     * @param {Line2D[]} wallData 
      * @param {Polygon} floorData 
      */
-    constructor(floorHeight, ceilingHeight, wallData, floorData) {
+    constructor(floorHeight, sectorHeight, wallData, floorData) {
         this.floorHeight = floorHeight;
-        this.ceilingHeight = ceilingHeight;
+        this.sectorHeight = sectorHeight;
         this.wallData = wallData;
         this.floorData = floorData;
+    }
+
+    /**
+     * @returns {Mesh3D}
+     */
+    getMesh() {
+        if (this.cachedMesh !== null) {
+            return this.cachedMesh;
+        }
+
+        const swapMatrix = Mat4.identity;
+
+        swapMatrix[5] = 0;
+        swapMatrix[6] = 1;
+        swapMatrix[9] = 1;
+        swapMatrix[10] = 0;
+
+        swapMatrix.transform(0, 0, this.floorHeight);
+
+        const finalMesh = Mesh3D.fromMesh2D(this.floorData.mesh, swapMatrix);
+        const ceilingMesh = finalMesh.copy();
+        ceilingMesh.invert();
+
+        ceilingMesh.transform(Mat4.getTransformation(0, this.sectorHeight, 0));
+
+        finalMesh.combine(ceilingMesh);
+
+        const wallMesh = new Mesh3D([]);
+        
+        for (let i = 0; i < this.wallData.length; i++) {
+            wallMesh.combine(this.wallData[i].extrude(0, this.sectorHeight));
+        }
+
+        wallMesh.transform(swapMatrix);
+
+        finalMesh.combine(wallMesh);
+
+        this.cachedMesh = finalMesh;
+
+        return finalMesh;
     }
 
     /**
@@ -48,7 +154,7 @@ class Sector {
      * @param {Vec2[]} lines Pairs of indexes into the points array
      * @param {number} floorHeight 
      * @param {number} ceilingHeight 
-     * @returns {Sector}
+     * @returns {Sector} floorData -> Guaranteed to be clockwise
      */
     static fromPointLineData(points, lines, floorHeight, ceilingHeight) {
         if (points.length === 0 || lines.length === 0) {
@@ -171,8 +277,6 @@ class Sector {
                 }
             }
 
-            console.log('Last:    ', lastNode?.tag, '\nCurrent: ', currentNode.tag, '\nCur Pos: ', currentNode.pos);
-
             polygonDataLists.push(currentPolygon);
         }
 
@@ -221,6 +325,10 @@ class Sector {
 
             let currentNode = polygonDataLists[i][0];
 
+            if (currentNode.tag === SectorNodeData.REMOVE) {
+                continue;
+            }
+
             polygonNodes.push(new PolygonNode(currentNode.pos));
 
             while (true) {
@@ -260,11 +368,8 @@ class Sector {
 
         const largestPolygon = polygons[largestPolygonIndex];
 
-        let largestPolygonInverted = false;
-
         // Ensure it's clockwise
-        if (largestPolygon.getWinding() < 0) {
-            largestPolygonInverted = true;
+        if (largestPolygon.winding < 0) {
             largestPolygon.invert();
         }
 
@@ -273,22 +378,18 @@ class Sector {
         for (let i = 0; i < polygons.length; i++) {
             const currentPolygon = polygons[i];
 
-            let thisPolygonInverted = false || largestPolygonInverted;
-
-            if (i !== largestPolygonIndex && Math.sign(largestPolygon.getWinding()) === Math.sign(currentPolygon.getWinding())) {
-                thisPolygonInverted = true;
+            if (i !== largestPolygonIndex && currentPolygon.winding > 0) {
                 currentPolygon.invert();
             }
 
-            const offset = thisPolygonInverted ? -1 : 1;
-
             const vertexCount = currentPolygon.nodes.length;
 
-            for (let j = 0; j < vertexCount; j++) {
-                const thisNode = currentPolygon.nodes[j];
-                const nextNode = currentPolygon.nodes[((j + offset) % vertexCount + vertexCount) % vertexCount];
+            let currentNode = currentPolygon.nodes[0];
 
-                wallData.push(new Line2D(thisNode.pos, nextNode.pos));
+            for (let j = 0; j < vertexCount; j++) {
+                const nextNode = currentNode.next;
+                wallData.push(new Line2D(currentNode.pos, nextNode.pos));
+                currentNode = nextNode;
             }
         }
 
@@ -315,57 +416,10 @@ class Sector {
             largestPolygon.merge(polygons[i]);
         }
 
-        // TODO: Remove collinear points from polygon!
+        largestPolygon.removeCollinearVertexes();
 
         return new Sector(floorHeight, ceilingHeight, wallData, largestPolygon);
     }
-
-    /*
-    convertDataToPolygon(nodeData) {
-        const orderedLoopNodes = [];
-        const polygonNodes = [];
-
-        let currentNode = nodeData[0];
-
-        polygonNodes.push(new PolygonNode(currentNode.pos));
-
-        while (true) {
-            currentNode.tag *= -1;
-            orderedLoopNodes.push(currentNode);
-
-            let foundClear = false;
-
-            for (let i = 0; i < currentNode.connections.length; i++) {
-                const connection = currentNode.connections[i];
-
-                if (connection.tag === SectorNodeData.CLEARED) {
-                    currentNode = connection;
-                    const newNode = new PolygonNode(currentNode.pos);
-                    polygonNodes[polygonNodes.length - 1].setNext(newNode);
-                    polygonNodes.push(newNode);
-                    foundClear = true;
-                    break;
-                }
-            }
-
-            if (!foundClear) {
-                polygonNodes[0].setLast(polygonNodes[polygonNodes.length - 1]);
-                break;
-            }
-        }
-
-        for (let i = 0; i < orderedLoopNodes.length; i++) {
-            orderedLoopNodes[i].tag *= -1;
-        }
-
-        const polygon = new Polygon(polygonNodes);
-
-        if (polygon.getWinding() < 0) {
-            polygon.invert();
-        }
-
-        return polygon;
-    }*/
 }
 
 class SectorNodeData {

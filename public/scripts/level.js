@@ -6,15 +6,32 @@ class Level {
     /**
      * @type {Mesh3D}
      */
-    mesh;
+    cachedMesh = null;
 
     /**
      * @param {Sector[]} sectors 
-     * @param {Mesh3D} mesh 
      */
-    constructor(sectors, mesh) {
+    constructor(sectors) {
         this.sectors = sectors;
-        this.mesh = mesh;
+    }
+
+    get mesh() {
+        return this.cachedMesh ?? this.getMesh();
+    }
+
+    /**
+     * @returns {Mesh3D}
+     */
+    getMesh() {
+        const mesh = new Mesh3D([]);
+
+        for (let i = 0; i < this.sectors.length; i++) {
+            mesh.combine(this.sectors[i].mesh);
+        }
+
+        this.cachedMesh = mesh;
+
+        return mesh;
     }
 
     /**
@@ -56,10 +73,10 @@ class Level {
         }
 
         for (let i = 0; i < sectors.length; i++) {
-            levelMesh.combine(sectors[i].getMesh());
+            levelMesh.combine(sectors[i].mesh);
         }
 
-        return new Level(sectors, levelMesh);
+        return new Level(sectors);
     }
 
     /**
@@ -68,6 +85,7 @@ class Level {
      */
     static async loadFromFile(link) {
         const levelJSON = await (await fetch(link)).json();
+
         return this.load(levelJSON);
     }
 }
@@ -107,14 +125,14 @@ class Sector {
         this.floorData = floorData;
     }
 
+    get mesh() {
+        return this.cachedMesh ?? this.getMesh();
+    }
+
     /**
      * @returns {Mesh3D}
      */
     getMesh() {
-        if (this.cachedMesh !== null) {
-            return this.cachedMesh;
-        }
-
         const swapMatrix = Mat4.identity;
 
         swapMatrix[5] = 0;
@@ -170,6 +188,14 @@ class Sector {
             nodeData.push(new SectorNodeData(points[i]));
         }
 
+        // Save a reference to each node to retirieve wall data
+        const savedPointOrder = [];
+
+        for (let i = 0; i < nodeData.length; i++) {
+            savedPointOrder.push(nodeData[i]);
+        }
+
+        // Generate graph
         for (let i = 0; i < lines.length; i++) {
             const ix = lines[i].x;
             const iy = lines[i].y;
@@ -285,6 +311,7 @@ class Sector {
 
         const polygonAreas = [];
 
+        // Order largest polygon ahead
         for (let i = 0; i < polygonDataLists.length; i++) {
             const boundingBox = new Rect(Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, 0, 0);
             boundingBox.max.x = Number.NEGATIVE_INFINITY;
@@ -323,9 +350,18 @@ class Sector {
             const orderedLoopNodes = [];
             const polygonNodes = [];
 
-            let currentNode = polygonDataLists[i][0];
+            let currentNode = null;
 
-            if (currentNode.tag === SectorNodeData.REMOVE) {
+            const polygonData = polygonDataLists[i];
+
+            for (let j = 0; j < polygonData.length; j++) {
+                if (polygonData[j].tag === SectorNodeData.CLEARED) {
+                    currentNode = polygonData[j];
+                    break;
+                }
+            }
+
+            if (currentNode === null) {
                 continue;
             }
 
@@ -378,7 +414,13 @@ class Sector {
         for (let i = 0; i < polygons.length; i++) {
             const currentPolygon = polygons[i];
 
-            if (i !== largestPolygonIndex && currentPolygon.winding > 0) {
+            const currentWinding = currentPolygon.winding;
+
+            if (currentWinding === 0) {
+                continue;
+            }
+
+            if (i !== largestPolygonIndex && currentWinding > 0) {
                 currentPolygon.invert();
             }
 

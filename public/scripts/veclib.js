@@ -254,6 +254,86 @@ class Vec4 extends Float32Array {
         this[3] *= n;
     }
 
+    /**
+     * https://gist.github.com/mjackson/5311256
+     * Transforms the current Vec4 from <h, s, v, a>
+     * to <r, g, b, a>, assuming h, s, and v are all
+     * in the range 0 - 1
+     */
+    toRGB() {
+        const i = Math.floor(this[0] * 6);
+        const f = this[0] * 6 - i;
+        const p = this[2] * (1 - this[1]);
+        const q = this[2] * (1 - f * this[1]);
+        const t = this[2] * (1 - (1 - f) * this[1]);
+
+        switch (i % 6) {
+            case 0:
+                this[0] = this[2];
+                this[1] = t;
+                this[2] = p;
+                break;
+            case 1:
+                this[0] = q;
+                this[1] = this[2];
+                this[2] = p;
+                break;
+            case 2:
+                this[0] = p;
+                this[1] = this[2];
+                this[2] = t;
+                break;
+            case 3:
+                this[0] = p;
+                this[1] = q;
+                this[2] = this[2];
+                break;
+            case 4:
+                this[0] = t;
+                this[1] = p;
+                this[2] = this[2];
+                break;
+            case 5:
+                this[0] = this[2];
+                this[1] = p;
+                this[2] = q;
+                break;
+        }
+    }
+
+    /**
+     * https://gist.github.com/mjackson/5311256
+     * Transforms the current Vec4 from <r, g, b, a>
+     * to <h, s, v, a>, assuming r, g, and b are all
+     * in the range 0 - 1
+     */
+    toHSV() {
+        const max = Math.max(this[0], this[1], this[2]);
+        const min = Math.min(this[0], this[1], this[2]);
+
+        const d = max - min;
+        const s = max === 0 ? 0 : d / max;
+
+        if (max === min) {
+            this[0] = 0;
+        } else {
+            switch (max) {
+                case this[0]:
+                    this[0] = ((this[1] - this[2]) / d + (this[1] < this[2] ? 6 : 0)) / 6;
+                    break;
+                case this[1]:
+                    this[0] = ((this[2] - this[0]) / d + 2) / 6;
+                    break;
+                case this[2]:
+                    this[0] = ((this[0] - this[1]) / d + 4) / 6;
+                    break;
+            }
+        }
+
+        this[1] = s;
+        this[2] = max;
+    }
+
     get x() {return this[0]}
     /**
      * @param {number} n 
@@ -864,16 +944,25 @@ class Polygon {
         let otherValidNodeIndex = -1;
 
         for (let thisIndex = 0; thisIndex < this.nodes.length && validLineNotFound; thisIndex++) {
-            for (let otherIndex = 0; otherIndex < other.nodes.length && validLineNotFound; otherIndex++) {
-                const connectingLine = new Line2D(this.nodes[thisIndex].pos, this.nodes[otherIndex].pos);
+            for (let otherIndex = 0; otherIndex < other.nodes.length; otherIndex++) {
+                const connectingLine = new Line2D(this.nodes[thisIndex].pos, other.nodes[otherIndex].pos);
+                let invalid = false;
+    
                 for (let i = 0; i < lines.length; i++) {
-                    if (!connectingLine.intersects(lines[i])) {
-                        thisValidNodeIndex = thisIndex;
-                        otherValidNodeIndex = otherIndex;
-                        validLineNotFound = false;
+                    if (connectingLine.intersects(lines[i])) {
+                        invalid = true;
                         break;
                     }
                 }
+
+                if (invalid) {
+                    continue;
+                }
+                
+                thisValidNodeIndex = thisIndex;
+                otherValidNodeIndex = otherIndex;
+                validLineNotFound = false;
+                break;
             }
         }
 
@@ -944,11 +1033,10 @@ class Polygon {
     getLines() {
         const lines = [];
 
-        let currentNode = this.nodes[0];
         for (let i = 0; i < this.nodes.length; i++) {
+            const currentNode = this.nodes[i];
             const nextNode = currentNode.next;
             lines.push(new Line2D(currentNode.pos, nextNode.pos));
-            currentNode = nextNode;
         }
 
         return lines;

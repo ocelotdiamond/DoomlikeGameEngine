@@ -1,7 +1,7 @@
 const camera = {
     xPos: 0,
     yPos: 0,
-    zPos: -1.5,
+    zPos: 0,
     xRot: 0,
     yRot: 0
 };
@@ -15,6 +15,7 @@ let mouse = {
 
 async function main() {
     const mainWrapper = await Canvas.createProgramFromURLs('shaders/color.vert', 'shaders/color.frag');
+
     const level = await Level.loadFromFile('levels/00.json');
 
     Canvas.doBackfaceCulling();
@@ -26,15 +27,19 @@ async function main() {
 
     const levelMesh = level.mesh;
 
-    levelMesh.transform(Mat4.getTransformation(-9, -2, -9));
-
     posBuffer.push(...levelMesh.flatten());
 
-    for (let i = 0; i < levelMesh.length; i++) {
-        const color = [Math.random(), Math.random(), Math.random(), 1];
-        colorBuffer.push(...color);
-        colorBuffer.push(...color);
-        colorBuffer.push(...color);
+    for (let i = 0; i < level.sectors.length; i++) {
+        const sector = level.sectors[i];
+        const sectorLength = sector.mesh.length;
+        for (let j = 0; j < sectorLength; j++) {
+            const h = j / sectorLength;
+            const vec = new Vec4(h, 1, 1, 1);
+            vec.toRGB();
+            colorBuffer.push(vec[0], vec[1], vec[2], vec[3]);
+            colorBuffer.push(vec[0], vec[1], vec[2], vec[3]);
+            colorBuffer.push(vec[0], vec[1], vec[2], vec[3]);
+        }
     }
 
     Canvas.canvas.addEventListener('click', async () => {
@@ -72,11 +77,8 @@ function loop(time, lastTime, mainWrapper) {
     getInput(deltaTime);
 
     const cameraMatrix = Mat4.getPerspective(0.5 * Math.PI, Canvas.aspectRatio, 1e-2, 1e+2).rotateX(camera.xRot).rotateY(camera.yRot).transform(camera.xPos, camera.yPos, camera.zPos);
-    const modelMatrix = Mat4.getTransformation(0, -2, 0);
 
-    const matrix = cameraMatrix.multiply(modelMatrix);
-
-    mainWrapper.setUniformM4('u_matrix', matrix, true);
+    mainWrapper.setUniformM4('u_matrix', cameraMatrix, true);
 
     Canvas.clear(0, 0, 0, 0);
 

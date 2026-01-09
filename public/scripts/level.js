@@ -176,7 +176,7 @@ class Sector {
      */
     static fromPointLineData(points, lines, floorHeight, ceilingHeight) {
         if (points.length === 0 || lines.length === 0) {
-            throw new Error('Invalid map geometry');
+            throw new Error('Invalid level geometry');
         }
 
         /**
@@ -188,11 +188,33 @@ class Sector {
             nodeData.push(new SectorNodeData(points[i]));
         }
 
-        // Save a reference to each node to retirieve wall data
+        // Save a reference to each node to retrieve wall data
         const savedPointOrder = [];
 
         for (let i = 0; i < nodeData.length; i++) {
             savedPointOrder.push(nodeData[i]);
+        }
+
+        // Remove duplicate lines
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            const min = Math.min(line.x, line.y);
+            const max = Math.max(line.x, line.y);
+            if (min === max) {
+                lines.splice(i, 1);
+                i--;
+                continue;
+            }
+
+            for (let j = i + 1; j < lines.length; j++) {
+                const other = lines[j];
+                const otherMin = Math.min(other.x, other.y);
+                const otherMax = Math.max(other.x, other.y);
+                if (min === otherMin && max === otherMax) {
+                    lines.splice(j, 1);
+                    j--;
+                }
+            }
         }
 
         // Generate graph

@@ -1,18 +1,3 @@
-const camera = {
-    xPos: 0,
-    yPos: 0,
-    zPos: 0,
-    xRot: 0,
-    yRot: 0
-};
-
-let ptrLocked = false;
-
-let mouse = {
-    movementX: 0,
-    movementY: 0
-};
-
 async function main() {
     const mainWrapper = await Canvas.createProgramFromURLs('shaders/color.vert', 'shaders/color.frag');
 
@@ -31,39 +16,18 @@ async function main() {
 
     for (let i = 0; i < level.sectors.length; i++) {
         const sector = level.sectors[i];
-        console.log(sector.wallData);
-        const floorLength = sector.floorGeometry.mesh.length;
-        for (let j = 0; j < floorLength * 2; j++) {
-            const h = j / (floorLength * 2);
+        const sectorLength = sector.mesh.length;
+        for (let j = 0; j < sectorLength; j++) {
+            const h = j / sectorLength;
             const vec = new Vec4(h, 1, 1, 1);
             vec.toRGB();
             colorBuffer.push(vec[0], vec[1], vec[2], vec[3]);
             colorBuffer.push(vec[0], vec[1], vec[2], vec[3]);
             colorBuffer.push(vec[0], vec[1], vec[2], vec[3]);
         }
-        for (let j = 0; j < sector.wallData.length; j++) {
-            const power = Math.pow(sector.wallData[j].data / (sector.wallData.length - 1), 2);
-            colorBuffer.push(power, power, power, 1);
-            colorBuffer.push(power, power, power, 1);
-            colorBuffer.push(power, power, power, 1);
-            colorBuffer.push(power, power, power, 1);
-            colorBuffer.push(power, power, power, 1);
-            colorBuffer.push(power, power, power, 1);
-        }
     }
 
-    Canvas.canvas.addEventListener('click', async () => {
-        await Canvas.canvas.requestPointerLock();
-    });
-
-    document.addEventListener('pointerlockchange', () => {
-        ptrLocked = document.pointerLockElement === Canvas.canvas;
-    });
-
-    Canvas.canvas.addEventListener('mousemove', e => {
-        mouse.movementX += e.movementX;
-        mouse.movementY += e.movementY;
-    });
+    Mouse.lock();
 
     posBuffer.updateData();
     colorBuffer.updateData();
@@ -71,22 +35,23 @@ async function main() {
     // Allows the polygonOffset trickery later
     Canvas.gl.enable(Canvas.gl.POLYGON_OFFSET_FILL);
 
-    loop(0, 0, mainWrapper);
+    const player = new Player();
+
+    loop(0, 0, player, mainWrapper);
 }
 
 /**
  * @param {number} time 
  * @param {number} lastTime 
+ * @param {Player} player 
  * @param {ProgramWrapper} mainWrapper  
  */
-function loop(time, lastTime, mainWrapper) {
-    requestAnimationFrame(now => {loop(now, time, mainWrapper)});
+function loop(time, lastTime, player, mainWrapper) {
+    requestAnimationFrame(now => {loop(now, time, player, mainWrapper)});
 
-    const deltaTime = time - lastTime;
+    player.update(time - lastTime);
 
-    getInput(deltaTime);
-
-    const cameraMatrix = Mat4.getPerspective(0.5 * Math.PI, Canvas.aspectRatio, 1e-2, 1e+2).rotateX(camera.xRot).rotateY(camera.yRot).transform(camera.xPos, camera.yPos, camera.zPos);
+    const cameraMatrix = player.getCameraPerspectiveMatrix();
 
     mainWrapper.setUniformM4('u_matrix', cameraMatrix, true);
 
@@ -95,48 +60,7 @@ function loop(time, lastTime, mainWrapper) {
     mainWrapper.draw();
 }
 
-/**
- * @param {number} deltaTime
- */
-function getInput(deltaTime) {
-    const movementSpeed = 0.005 * deltaTime;
-    const turningSpeed = 0.0075;
-
-    const halfPI = Math.PI * 0.5;
-    const twoPI = Math.PI * 2;
-
-    if (ptrLocked) {
-        if (Keys.w) {
-            camera.zPos += movementSpeed * Math.cos(camera.yRot);
-            camera.xPos -= movementSpeed * Math.sin(camera.yRot);
-        }
-        if (Keys.s) {
-            camera.zPos -= movementSpeed * Math.cos(camera.yRot);
-            camera.xPos += movementSpeed * Math.sin(camera.yRot);
-        }
-        if (Keys.a) {
-            camera.xPos += movementSpeed * Math.cos(camera.yRot);
-            camera.zPos += movementSpeed * Math.sin(camera.yRot);
-        }
-        if (Keys.d) {
-            camera.xPos -= movementSpeed * Math.cos(camera.yRot);
-            camera.zPos -= movementSpeed * Math.sin(camera.yRot);
-        }
-        if (Keys[' ']) {
-            camera.yPos -= movementSpeed;
-        }
-        if (Keys.shift) {
-            camera.yPos += movementSpeed;
-        }
-    }
-
-    if (ptrLocked) {
-        camera.xRot = Math.min(Math.max(camera.xRot + mouse.movementY * turningSpeed, -halfPI), halfPI);
-        camera.yRot = ((camera.yRot + mouse.movementX * turningSpeed) % twoPI + twoPI) % twoPI;
-    }
-
-    mouse.movementX = 0;
-    mouse.movementY = 0;
-}
-
+Canvas.init();
+Keys.init();
+Mouse.init(Canvas.canvas);
 main();

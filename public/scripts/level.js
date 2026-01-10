@@ -35,14 +35,22 @@ class Level {
     }
 
     /**
+     * @param {Sector} sector 
+     * @returns {number} Index of new sector
+     */
+    appendSector(sector) {
+        this.cachedMesh = null;
+        return this.sectors.push(sector) - 1;
+    }
+
+    /**
      * @param {*} levelData 
      * @returns {Level}
      */
     static load(levelData) {
         const sectorData = levelData.sectors;
 
-        const sectors = [];
-        const levelMesh = new Mesh3D([]);
+        const level = new Level([]);
 
         for (let i = 0; i < sectorData.length; i++) {
             const sectorDatum = sectorData[i];
@@ -69,21 +77,27 @@ class Level {
                     wallData.push(new SectorWallData(sectorWallData[i]));
                 }
 
-                const sector = Sector.fromPointLineData(points, lines, wallData, sectorDatum.floorHeight, sectorDatum.sectorHeight);
+                const sector = Sector.fromPointLineData(level, points, lines, wallData, sectorDatum.floorHeight, sectorDatum.ceilingHeight);
 
                 if (sector) {
-                    sectors.push(sector);
+                    level.appendSector(sector);
                 }
             } catch (err) {
-                console.warn('Sector load failed!\n' + err);
+                console.warn('Sector ' + i + ' load failed!\n' + err);
             }
         }
 
+        const sectors = level.sectors;
+
         for (let i = 0; i < sectors.length; i++) {
-            levelMesh.combine(sectors[i].mesh);
+            try {
+                sectors[i].getMesh();
+            } catch (err) {
+                console.warn('Sector ' + i + ' meshing failed!\n' + err);
+            }
         }
 
-        return new Level(sectors);
+        return level;
     }
 
     /**
@@ -99,13 +113,21 @@ class Level {
 
 class Sector {
     /**
+     * @type {Level}
+     */
+    level;
+    /**
      * @type {number}
      */
     floorHeight;
     /**
      * @type {number}
      */
-    sectorHeight;
+    floorHeight;
+    /**
+     * @type {number}
+     */
+    ceilingHeight;
     /**
      * @type {Line2D[]}
      */
@@ -124,15 +146,17 @@ class Sector {
     cachedMesh = null;
 
     /**
+     * @param {Level} level 
      * @param {number} floorHeight 
-     * @param {number} sectorHeight 
+     * @param {number} ceilingHeight 
      * @param {Line2D[]} wallGeometry 
      * @param {SectorWallData[]} wallData 
      * @param {Polygon} floorGeometry 
      */
-    constructor(floorHeight, sectorHeight, wallGeometry, wallData, floorGeometry) {
+    constructor(level, floorHeight, ceilingHeight, wallGeometry, wallData, floorGeometry) {
+        this.level = level;
         this.floorHeight = floorHeight;
-        this.sectorHeight = sectorHeight;
+        this.ceilingHeight = ceilingHeight;
         this.wallGeometry = wallGeometry;
         this.wallData = wallData;
         this.floorGeometry = floorGeometry;
@@ -159,14 +183,36 @@ class Sector {
         const ceilingMesh = finalMesh.copy();
         ceilingMesh.invert();
 
-        ceilingMesh.transform(Mat4.getTransformation(0, this.sectorHeight, 0));
+        const sectorHeight = this.ceilingHeight - this.floorHeight;
+
+        ceilingMesh.transform(Mat4.getTransformation(0, sectorHeight, 0));
 
         finalMesh.combine(ceilingMesh);
 
         const wallMesh = new Mesh3D([]);
         
         for (let i = 0; i < this.wallGeometry.length; i++) {
-            wallMesh.combine(this.wallGeometry[i].extrude(0, this.sectorHeight));
+            switch (this.wallData[i].data.type) {
+                case 0: // Normal wall, standard stuff
+                    wallMesh.combine(this.wallGeometry[i].extrude(0, sectorHeight));
+                    break;
+                case 1: // Connection to other sector
+                    const otherSector = this.level.sectors[this.wallData[i].data.connection];
+                    const floorDifference = otherSector.floorHeight - this.floorHeight;
+                    if (floorDifference > 0) {
+                        console.log(0, floorDifference);
+                        wallMesh.combine(this.wallGeometry[i].extrude(0, floorDifference));
+                    }
+                    const ceilingDifference = this.ceilingHeight - otherSector.ceilingHeight;
+                    if (ceilingDifference > 0) {
+                        console.log(otherSector.ceilingHeight, this.ceilingHeight);
+                        wallMesh.combine(this.wallGeometry[i].extrude(otherSector.ceilingHeight - this.floorHeight, this.ceilingHeight - this.floorHeight));
+                    }
+                    break;
+                default:
+                    throw new Error('Invalid wall data type');
+                
+            }
         }
 
         wallMesh.transform(swapMatrix);
@@ -181,6 +227,7 @@ class Sector {
     /**
      * THIS FUNCTION FAILS FOR SO MANY EDGE CASES! :sob:
      * TODO: FIX THIS MESS
+     * @param {Level} level
      * @param {Vec2[]} points 
      * @param {Vec2[]} lines Pairs of indexes into the points array
      * @param {SectorWallData[]} wallData Each element in this array corresponds to the element with the same index in `lines`
@@ -188,7 +235,7 @@ class Sector {
      * @param {number} ceilingHeight 
      * @returns {Sector} floorData -> Guaranteed to be clockwise
      */
-    static fromPointLineData(points, lines, wallData, floorHeight, ceilingHeight) {
+    static fromPointLineData(level, points, lines, wallData, floorHeight, ceilingHeight) {
         if (points.length === 0 || lines.length === 0 || lines.length !== wallData.length) {
             throw new Error('Invalid level geometry');
         }
@@ -513,7 +560,7 @@ class Sector {
 
         largestPolygon.removeCollinearVertexes();
 
-        return new Sector(floorHeight, ceilingHeight, wallGeometry, wallOutputData, largestPolygon);
+        return new Sector(level, floorHeight, ceilingHeight, wallGeometry, wallOutputData, largestPolygon);
     }
 }
 

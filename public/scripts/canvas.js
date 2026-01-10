@@ -441,5 +441,3 @@ class DynamicBufferDataContainer extends BufferDataContainer {
         this.hasUpdated = true;
     }
 }
-
-Canvas.init();

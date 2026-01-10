@@ -62,7 +62,14 @@ class Level {
                     lines.push(new Vec2(sectorLines[i], sectorLines[i + 1]));
                 }
 
-                const sector = Sector.fromPointLineData(points, lines, sectorDatum.floorHeight, sectorDatum.sectorHeight);
+                const sectorWallData = sectorDatum.wallData;
+                const wallData = [];
+
+                for (let i = 0; i < sectorWallData.length; i++) {
+                    wallData.push(new SectorWallData(sectorWallData[i]));
+                }
+
+                const sector = Sector.fromPointLineData(points, lines, wallData, sectorDatum.floorHeight, sectorDatum.sectorHeight);
 
                 if (sector) {
                     sectors.push(sector);
@@ -102,11 +109,15 @@ class Sector {
     /**
      * @type {Line2D[]}
      */
+    wallGeometry;
+    /**
+     * @type {SectorWallData[]}
+     */
     wallData;
     /**
      * @type {Polygon}
      */
-    floorData;
+    floorGeometry;
     /**
      * @type {Mesh3D|null}
      */
@@ -114,15 +125,17 @@ class Sector {
 
     /**
      * @param {number} floorHeight 
-     * @param {number} ceilingHeight 
-     * @param {Line2D[]} wallData 
-     * @param {Polygon} floorData 
+     * @param {number} sectorHeight 
+     * @param {Line2D[]} wallGeometry 
+     * @param {SectorWallData[]} wallData 
+     * @param {Polygon} floorGeometry 
      */
-    constructor(floorHeight, sectorHeight, wallData, floorData) {
+    constructor(floorHeight, sectorHeight, wallGeometry, wallData, floorGeometry) {
         this.floorHeight = floorHeight;
         this.sectorHeight = sectorHeight;
+        this.wallGeometry = wallGeometry;
         this.wallData = wallData;
-        this.floorData = floorData;
+        this.floorGeometry = floorGeometry;
     }
 
     get mesh() {
@@ -142,7 +155,7 @@ class Sector {
 
         swapMatrix.transform(0, 0, this.floorHeight);
 
-        const finalMesh = Mesh3D.fromMesh2D(this.floorData.mesh, swapMatrix);
+        const finalMesh = Mesh3D.fromMesh2D(this.floorGeometry.mesh, swapMatrix);
         const ceilingMesh = finalMesh.copy();
         ceilingMesh.invert();
 
@@ -152,8 +165,8 @@ class Sector {
 
         const wallMesh = new Mesh3D([]);
         
-        for (let i = 0; i < this.wallData.length; i++) {
-            wallMesh.combine(this.wallData[i].extrude(0, this.sectorHeight));
+        for (let i = 0; i < this.wallGeometry.length; i++) {
+            wallMesh.combine(this.wallGeometry[i].extrude(0, this.sectorHeight));
         }
 
         wallMesh.transform(swapMatrix);
@@ -170,12 +183,13 @@ class Sector {
      * TODO: FIX THIS MESS
      * @param {Vec2[]} points 
      * @param {Vec2[]} lines Pairs of indexes into the points array
+     * @param {SectorWallData[]} wallData Each element in this array corresponds to the element with the same index in `lines`
      * @param {number} floorHeight 
      * @param {number} ceilingHeight 
      * @returns {Sector} floorData -> Guaranteed to be clockwise
      */
-    static fromPointLineData(points, lines, floorHeight, ceilingHeight) {
-        if (points.length === 0 || lines.length === 0) {
+    static fromPointLineData(points, lines, wallData, floorHeight, ceilingHeight) {
+        if (points.length === 0 || lines.length === 0 || lines.length !== wallData.length) {
             throw new Error('Invalid level geometry');
         }
 
@@ -202,6 +216,7 @@ class Sector {
             const max = Math.max(line.x, line.y);
             if (min === max) {
                 lines.splice(i, 1);
+                wallData.splice(i, 1);
                 i--;
                 continue;
             }
@@ -212,6 +227,7 @@ class Sector {
                 const otherMax = Math.max(other.x, other.y);
                 if (min === otherMin && max === otherMax) {
                     lines.splice(j, 1);
+                    wallData.splice(j, 1);
                     j--;
                 }
             }
@@ -221,11 +237,12 @@ class Sector {
         for (let i = 0; i < lines.length; i++) {
             const ix = lines[i].x;
             const iy = lines[i].y;
-            if (ix === iy) {continue}
             const start = nodeData[ix];
             const end = nodeData[iy];
             start.connections.push(end);
             end.connections.push(start);
+            start.connectionInfo.push(wallData[i]);
+            end.connectionInfo.push(wallData[i]);
         }
 
         /**
@@ -367,6 +384,7 @@ class Sector {
         polygonDataLists = polygonAreaContainers.map(value => value.polyData);
 
         const polygons = [];
+        const wallOutputData = []; // I mean I can't call it `wallData` again, can I?
 
         for (let i = 0; i < polygonDataLists.length; i++) {
             const orderedLoopNodes = [];
@@ -389,8 +407,17 @@ class Sector {
 
             polygonNodes.push(new PolygonNode(currentNode.pos));
 
+            let endData = null;
+
+            for (let j = currentNode.connections.length - 1; j >= 0; j--) {
+                if (currentNode.connections[j].tag === SectorNodeData.CLEARED) {
+                    endData = currentNode.connectionInfo[j];
+                    break;
+                }
+            }
+
             while (true) {
-                currentNode.tag *= -1;
+                currentNode.tag = SectorNodeData.UNEXPLORED;
                 orderedLoopNodes.push(currentNode);
 
                 let foundClear = false;
@@ -399,6 +426,7 @@ class Sector {
                     const connection = currentNode.connections[j];
 
                     if (connection.tag === SectorNodeData.CLEARED) {
+                        wallOutputData.push(currentNode.connectionInfo[j]);
                         currentNode = connection;
                         const newNode = new PolygonNode(currentNode.pos);
                         polygonNodes[polygonNodes.length - 1].setNext(newNode);
@@ -416,7 +444,11 @@ class Sector {
 
             for (let j = 0; j < orderedLoopNodes.length; j++) {
                 const node = orderedLoopNodes[j];
-                node.tag = Math.abs(node.tag);
+                node.tag = SectorNodeData.CLEARED;
+            }
+
+            if (endData) {
+                wallOutputData.push(endData);
             }
 
             const polygon = new Polygon(polygonNodes);
@@ -431,7 +463,7 @@ class Sector {
             largestPolygon.invert();
         }
 
-        const wallData = [];
+        const wallGeometry = [];
 
         for (let i = 0; i < polygons.length; i++) {
             const currentPolygon = polygons[i];
@@ -447,13 +479,10 @@ class Sector {
             }
 
             const vertexCount = currentPolygon.nodes.length;
-
-            let currentNode = currentPolygon.nodes[0];
-
             for (let j = 0; j < vertexCount; j++) {
+                const currentNode = currentPolygon.nodes[j];
                 const nextNode = currentNode.next;
-                wallData.push(new Line2D(currentNode.pos, nextNode.pos));
-                currentNode = nextNode;
+                wallGeometry.push(new Line2D(currentNode.pos, nextNode.pos));
             }
         }
 
@@ -463,10 +492,12 @@ class Sector {
                 for (let j = 0; j < node.connections.length; j++) {
                     const connection = node.connections[j];
 
-                    wallData.push(new Line2D(node.pos, connection.pos));
+                    wallGeometry.push(new Line2D(node.pos, connection.pos));
+                    wallOutputData.push(node.connectionInfo[j]);
 
                     if (connection.tag !== SectorNodeData.WALL_ONLY) {
-                        wallData.push(new Line2D(connection.pos, node.pos));
+                        wallGeometry.push(new Line2D(connection.pos, node.pos));
+                        wallOutputData.push(node.connectionInfo[j]);
                     }
                 }
             }
@@ -482,7 +513,7 @@ class Sector {
 
         largestPolygon.removeCollinearVertexes();
 
-        return new Sector(floorHeight, ceilingHeight, wallData, largestPolygon);
+        return new Sector(floorHeight, ceilingHeight, wallGeometry, wallOutputData, largestPolygon);
     }
 }
 
@@ -497,6 +528,10 @@ class SectorNodeData {
      * @type {SectorNodeData[]}
      */
     connections = [];
+    /**
+     * @type {SectorWallData[]}
+     */
+    connectionInfo = [];
     /**
      * @type {Vec2}
      */
@@ -513,5 +548,19 @@ class SectorNodeData {
     constructor(pos) {
         this.pos = pos;
         this.tag = SectorNodeData.UNEXPLORED;
+    }
+}
+
+class SectorWallData {
+    /**
+     * @type {*}
+     */
+    data;
+
+    /**
+     * @param {*} data 
+     */
+    constructor(data) {
+        this.data = data;
     }
 }

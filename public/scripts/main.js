@@ -31,14 +31,24 @@ async function main() {
 
     for (let i = 0; i < level.sectors.length; i++) {
         const sector = level.sectors[i];
-        const sectorLength = sector.mesh.length;
-        for (let j = 0; j < sectorLength; j++) {
-            const h = j / sectorLength;
+        console.log(sector.wallData);
+        const floorLength = sector.floorGeometry.mesh.length;
+        for (let j = 0; j < floorLength * 2; j++) {
+            const h = j / (floorLength * 2);
             const vec = new Vec4(h, 1, 1, 1);
             vec.toRGB();
             colorBuffer.push(vec[0], vec[1], vec[2], vec[3]);
             colorBuffer.push(vec[0], vec[1], vec[2], vec[3]);
             colorBuffer.push(vec[0], vec[1], vec[2], vec[3]);
+        }
+        for (let j = 0; j < sector.wallData.length; j++) {
+            const power = Math.pow(sector.wallData[j].data / (sector.wallData.length - 1), 2);
+            colorBuffer.push(power, power, power, 1);
+            colorBuffer.push(power, power, power, 1);
+            colorBuffer.push(power, power, power, 1);
+            colorBuffer.push(power, power, power, 1);
+            colorBuffer.push(power, power, power, 1);
+            colorBuffer.push(power, power, power, 1);
         }
     }
 

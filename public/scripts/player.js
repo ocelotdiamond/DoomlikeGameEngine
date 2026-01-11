@@ -50,14 +50,15 @@ class Player {
         return Mat4.getPerspective(this.fov, Canvas.aspectRatio, this.nearPlane, this.farPlane)
             .rotateX(this.rotation.x)
             .rotateY(this.rotation.y)
-            .transform(this.position.x, this.position.y, this.position.z)
+            .translate(this.position.x, this.position.y, this.position.z)
     }
 
     /**
      * @param {number} deltaTime 
      */
     update(deltaTime) {
-        const [mouseDx, mouseDy] = Mouse.update();
+        const mouseDx = Mouse.dx;
+        const mouseDy = Mouse.dy;
 
         if (Mouse.locked) {
             const movementSpeed = this.editorMoveSpeed * deltaTime;

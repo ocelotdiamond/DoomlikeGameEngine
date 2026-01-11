@@ -177,7 +177,7 @@ class Sector {
         swapMatrix[9] = 1;
         swapMatrix[10] = 0;
 
-        swapMatrix.transform(0, 0, this.floorHeight);
+        swapMatrix.translate(0, 0, this.floorHeight);
 
         const finalMesh = Mesh3D.fromMesh2D(this.floorGeometry.mesh, swapMatrix);
         const ceilingMesh = finalMesh.copy();
@@ -185,7 +185,7 @@ class Sector {
 
         const sectorHeight = this.ceilingHeight - this.floorHeight;
 
-        ceilingMesh.transform(Mat4.getTransformation(0, sectorHeight, 0));
+        ceilingMesh.transform(Mat4.getTranslation(0, sectorHeight, 0));
 
         finalMesh.combine(ceilingMesh);
 
@@ -200,12 +200,10 @@ class Sector {
                     const otherSector = this.level.sectors[this.wallData[i].data.connection];
                     const floorDifference = otherSector.floorHeight - this.floorHeight;
                     if (floorDifference > 0) {
-                        console.log(0, floorDifference);
                         wallMesh.combine(this.wallGeometry[i].extrude(0, floorDifference));
                     }
                     const ceilingDifference = this.ceilingHeight - otherSector.ceilingHeight;
                     if (ceilingDifference > 0) {
-                        console.log(otherSector.ceilingHeight, this.ceilingHeight);
                         wallMesh.combine(this.wallGeometry[i].extrude(otherSector.ceilingHeight - this.floorHeight, this.ceilingHeight - this.floorHeight));
                     }
                     break;

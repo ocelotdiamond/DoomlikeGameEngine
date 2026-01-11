@@ -3,6 +3,10 @@ class Keys {
      * @type {Object.<string, boolean>}
      */
     static #key = {};
+    /**
+     * @type {Object.<string, boolean>}
+     */
+    static last = {};
 
     static init() {
         this.#unfocus();
@@ -37,9 +41,15 @@ class Keys {
         for (let i = 0; i < keys.length; i++) {
             if (this[keys[i]]) {
                 delete this[keys[i]];
-                delete this.#key[keys[i]];
             }
         }
+
+        this.#key = {};
+        this.last = {};
+    }
+
+    static update() {
+        this.last = structuredClone(this.#key);
     }
 }
 
@@ -55,13 +65,14 @@ class Mouse {
     /**
      * @type {HTMLElement}
      */
-    static element;
+    static element = null;
 
     static x = this.defaultXPosition;
     static y = this.defaultYPosition;
 
     static dx = 0;
     static dy = 0;
+    static scroll = 0;
 
     static #state = 0;
 
@@ -72,17 +83,19 @@ class Mouse {
      * @param {HTMLElement} element 
      */
     static init(element) {
+        this.element = element;
+
         this.dx = 0;
         this.dy = 0;
 
-        element.addEventListener('mousemove', this.#mouseMove.bind(this));
-        element.addEventListener('mousedown', this.#mouseDown.bind(this));
-        element.addEventListener('mouseup', this.#mouseUp.bind(this));
-        element.addEventListener('blur', this.#unfocus.bind(this));
+        document.addEventListener('mousemove', this.#mouseMove.bind(this));
+        document.addEventListener('mousedown', this.#mouseDown.bind(this));
+        document.addEventListener('mouseup', this.#mouseUp.bind(this));
+        // document.addEventListener('mouseleave', this.#unfocus.bind(this));
+        document.addEventListener('wheel', this.#scroll.bind(this));
+        document.addEventListener('blur', this.#unfocus.bind(this));
 
         document.addEventListener('pointerlockchange', this.#lockChange.bind(this));
-
-        this.element = element;
     }
 
     /**
@@ -92,8 +105,10 @@ class Mouse {
         this.dx += event.movementX;
         this.dy += event.movementY;
 
-        this.x = event.offsetX;
-        this.y = event.offsetY;
+        const bcRect = this.element.getBoundingClientRect();
+
+        this.x = event.clientX - bcRect.left;
+        this.y = event.clientY - bcRect.top;
     }
 
     /**
@@ -123,6 +138,13 @@ class Mouse {
         this.y = this.defaultYPosition;
     }
 
+    /**
+     * @param {WheelEvent} event 
+     */
+    static #scroll(event) {
+        this.scroll += event.deltaY;
+    }
+
     static #lockChange() {
         this.locked = document.pointerLockElement !== null;
     }
@@ -138,6 +160,7 @@ class Mouse {
         if (this.locked) {
             document.exitPointerLock();
         }
+        this.#requestLock = false;
     }
 
     /**
@@ -161,13 +184,9 @@ class Mouse {
         return this.#state & this.#AUXILIARY_BUTTON_MASK > 0;
     }
 
-    /**
-     * @returns {[number,number]}
-     */
     static update() {
-        const arr = [this.dx, this.dy];
         this.dx = 0;
         this.dy = 0;
-        return arr;
+        this.scroll = 0;
     }
 }

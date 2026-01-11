@@ -8,10 +8,11 @@
         <script src="scripts/canvas.js" defer></script>
         <script src="scripts/level.js" defer></script>
         <script src="scripts/player.js" defer></script>
+        <script src="scripts/editor.js" defer></script>
         <script src="scripts/main.js" defer></script>
         <style>
             :root {
-                --bg: #1c2228;
+                --bg: #242530;
             }
 
             body {
@@ -25,13 +26,20 @@
                 overflow: hidden;
             }
 
-            canvas {
-                filter: drop-shadow(0 0 5px #101317);
+            canvas.game {
+                filter: drop-shadow(0 0 5px #191923);
                 background: var(--bg);
+                position: absolute;
+            }
+
+            canvas.ui {
+                position: absolute;
+                pointer-events: none;
             }
         </style>
     </head>
     <body>
-        <canvas></canvas>
+        <canvas class="game"></canvas>
+        <canvas class="ui"></canvas>
     </body>
 </html>

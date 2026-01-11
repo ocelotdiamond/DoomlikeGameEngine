@@ -1,4 +1,7 @@
-async function main() {
+/**
+ * @param {Editor} editor 
+ */
+async function main(editor) {
     const mainWrapper = await Canvas.createProgramFromURLs('shaders/color.vert', 'shaders/color.frag');
 
     const level = await Level.loadFromFile('levels/00.json');
@@ -37,30 +40,42 @@ async function main() {
 
     const player = new Player();
 
-    loop(0, 0, player, mainWrapper);
+    loop(0, 0, player, editor, mainWrapper);
 }
 
 /**
  * @param {number} time 
  * @param {number} lastTime 
  * @param {Player} player 
+ * @param {Editor} editor 
  * @param {ProgramWrapper} mainWrapper  
  */
-function loop(time, lastTime, player, mainWrapper) {
-    requestAnimationFrame(now => {loop(now, time, player, mainWrapper)});
+function loop(time, lastTime, player, editor, mainWrapper) {
+    requestAnimationFrame(now => {loop(now, time, player, editor, mainWrapper)});
 
-    player.update(time - lastTime);
+    editor.update();
 
-    const cameraMatrix = player.getCameraPerspectiveMatrix();
+    if (editor.enabled) {
+        editor.clear();
+        editor.drawInterface();
+    } else {
+        player.update(time - lastTime);
 
-    mainWrapper.setUniformM4('u_matrix', cameraMatrix, true);
+        const cameraMatrix = player.getCameraPerspectiveMatrix();
 
-    Canvas.clear(0, 0, 0, 0);
+        mainWrapper.setUniformM4('u_matrix', cameraMatrix, true);
 
-    mainWrapper.draw();
+        Canvas.clear(0, 0, 0, 0);
+
+        mainWrapper.draw();
+    }
+
+    Keys.update();
+    Mouse.update();
 }
 
-Canvas.init();
+Canvas.init(document.querySelector('canvas.game'));
+const editor = new Editor(document.querySelector('canvas.ui'));
 Keys.init();
-Mouse.init(Canvas.canvas);
-main();
+Mouse.init(Canvas.canvas); // TODO: when editor's done, change this back to Canvas.canvas
+main(editor);

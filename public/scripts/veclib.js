@@ -768,6 +768,17 @@ class Rect {
     }
 
     /**
+     * @param {Vec2} point
+     * @returns {boolean}
+     */
+    containsPoint(point) {
+        return this.min.x <= point.x &&
+            this.min.y <= point.y &&
+            this.max.x >= point.x &&
+            this.max.y >= point.y;
+    }
+
+    /**
      * @param {Rect} other
      * @returns {boolean}
      */
@@ -776,6 +787,14 @@ class Rect {
             this.min.y <= other.max.y &&
             this.max.x >= other.min.x &&
             this.max.y >= other.min.y;
+    }
+
+    /**
+     * @param {Mat3} matrix
+     */
+    multiply(matrix) {
+        this.min.multiplyM3(matrix);
+        this.max.multiplyM3(matrix);
     }
 
     get area() {
@@ -1363,7 +1382,7 @@ class Mat3 extends Float32Array {
      * @param {number} ty 
      * @returns {Mat3}
      */
-    static getTransformation(tx, ty) {
+    static getTranslation(tx, ty) {
         const matrix = this.identity;
         matrix[6] = tx;
         matrix[7] = ty;
@@ -1440,8 +1459,8 @@ class Mat3 extends Float32Array {
      * @param {number} ty 
      * @returns {Mat3}
      */
-    transform(tx, ty) {
-        return this.multiply(Mat3.getTransformation(tx, ty));
+    translate(tx, ty) {
+        return this.multiply(Mat3.getTranslation(tx, ty));
     }
 
     /**
@@ -1457,7 +1476,7 @@ class Mat3 extends Float32Array {
      * @param {number} sy 
      * @returns {Mat3}
      */
-    dilate(sx, sy, sz) {
+    dilate(sx, sy) {
         return this.multiply(Mat3.getDilation(sx, sy));
     }
 }
@@ -1486,7 +1505,7 @@ class Mat4 extends Float32Array {
      * @param {number} tz 
      * @returns {Mat4}
      */
-    static getTransformation(tx, ty, tz) {
+    static getTranslation(tx, ty, tz) {
         const matrix = this.identity;
         matrix[12] = tx;
         matrix[13] = ty;
@@ -1634,8 +1653,8 @@ class Mat4 extends Float32Array {
      * @param {number} tz 
      * @returns {Mat4}
      */
-    transform(tx, ty, tz) {
-        return this.multiply(Mat4.getTransformation(tx, ty, tz));
+    translate(tx, ty, tz) {
+        return this.multiply(Mat4.getTranslation(tx, ty, tz));
     }
 
     /**

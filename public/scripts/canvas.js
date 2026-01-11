@@ -7,19 +7,20 @@ class Canvas {
      * @type {WebGL2RenderingContext}
      */
     static gl = null;
-
     /**
      * @type {number} xResolution / yResolution
      */
     static aspectRatio = 16 / 9;
-
     /**
      * @type {number} The multiplier to go from `canvas units` to pixels
      */
     static scale = 0;
 
-    static init() {
-        this.canvas = document.querySelector('canvas');
+    /**
+     * @param {HTMLCanvasElement} canvas 
+     */
+    static init(canvas = document.querySelector('canvas')) {
+        this.canvas = canvas;
         this.gl = this.canvas.getContext('webgl2');
 
         if (!this.gl) {

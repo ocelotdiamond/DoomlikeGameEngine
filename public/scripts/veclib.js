@@ -797,6 +797,31 @@ class Rect {
         this.max.multiplyM3(matrix);
     }
 
+    /**
+     * Ensures the rect has a positive width and height
+     */
+    abs() {
+        const minX = Math.min(this.min.x, this.max.x);
+        const minY = Math.min(this.min.y, this.max.y);
+        const maxX = Math.max(this.min.x, this.max.x);
+        const maxY = Math.max(this.min.y, this.max.y);
+
+        this.min.x = minX;
+        this.min.y = minY;
+        this.max.x = maxX;
+        this.max.y = maxY;
+    }
+
+    /**
+     * @returns {Rect}
+     */
+    copy() {
+        const rect = new Rect(this.min.x, this.min.y, 0, 0);
+        rect.max.x = this.max.x;
+        rect.max.y = this.max.y;
+        return rect;
+    }
+
     get area() {
         return this.w * this.h;
     }

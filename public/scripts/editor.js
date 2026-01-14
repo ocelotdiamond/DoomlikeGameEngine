@@ -24,10 +24,20 @@ class Editor {
      */
     enabled = false;
 
-    pos = new Vec2(0, 0);
-    zoom = 10;
+    /**
+     * @type {Vec2}
+     */
+    pos;
+    /**
+     * @type {number}
+     */
+    defaultZoom = 100;
+    /**
+     * @type {number}
+     */
+    zoom = 1;
 
-    ZOOM_SCALE_FACTOR = Math.pow(0.75, 0.01);
+    ZOOM_SCALE_FACTOR = Math.pow(0.875, 0.01);
 
     /**
      * @type {EditorMode[]}
@@ -58,7 +68,12 @@ class Editor {
      */
     taskbarOverdraw = 5;
 
-    colors = [];
+    palette = [
+        '#191923',
+        '#242530',
+        '#3c3d49',
+        '#666b75'
+    ];
 
     /**
      * @param {HTMLCanvasElement} canvas 
@@ -67,21 +82,11 @@ class Editor {
         this.canvas = canvas;
         this.context = canvas.getContext('2d');
 
+        this.zoom = this.defaultZoom;
+
         window.addEventListener('resize', this.onResize.bind(this));
 
         this.onResize();
-
-        for (let i = 0; i < 20; i++) {
-            this.colors.push([]);
-            for (let j = 0; j < 20; j++) {
-                const letters = '0123456789ABCDEF';
-                let str = '#';
-                for (let k = 0; k < 6; k++) {
-                    str += letters.charAt(Math.floor(letters.length * Math.random()));
-                }
-                this.colors[i].push(str);
-            }
-        }
 
         const moveMode = new EditorMoveMode(this, this.modes.length);
         this.modes.push(moveMode);
@@ -89,6 +94,8 @@ class Editor {
         this.activeMode = moveMode;
         this.modes.push(new EditorMakeMode(this, this.modes.length));
         this.modes.push(new EditorEditMode(this, this.modes.length));
+
+        this.pos = new Vec2(-this.gridBorder / this.zoom, -(this.gridBorder + this.taskbarHeight) / this.zoom);
     }
 
     onResize() {
@@ -148,25 +155,16 @@ class Editor {
     drawInterface() {
         const ctx = this.context;
 
-        const modeTextColor = '#191923';
-        const editorBackgroundColor = '#242530';
-        const taskbarColor = '#3c3d49';
-        const taskbarTextColor = '#666b75';
+        const flipMatrix = this.getFlipMatrix();
+        const cameraMatrix = this.getCameraMatrix();
 
         // Clear
-        ctx.fillStyle = editorBackgroundColor;
+        ctx.fillStyle = this.palette[1];
         ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
-        const cameraMatrix = this.getCameraMatrix();
-        const flipMatrix = this.getFlipMatrix();
-
-        for (let i = 0; i < 20; i++) {
-            for (let j = 0; j < 20; j++) {
-                const rect = new Rect(i * 10, j * 10, 5, 5);
-                rect.multiply(cameraMatrix);
-                ctx.fillStyle = this.colors[i][j];
-                ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
-            }
+        this.drawGrid(cameraMatrix, 1000, 1000);
+        for (let i = 0; i < this.modes.length; i++) {
+            this.modes[i].drawScreenElements();
         }
 
         // Draw taskbar
@@ -182,7 +180,7 @@ class Editor {
             components.push(...modeComponents);
         }
 
-        ctx.fillStyle = taskbarColor;
+        ctx.fillStyle = this.palette[2];
         this.rect(new Rect(0, 0, this.canvas.width - rightOffset + this.taskbarOverdraw, this.taskbarHeight), flipMatrix);
 
         const modeText = ' ' + this.activeMode.name.toUpperCase() + ' [' + this.activeMode.key.toUpperCase() + ']  ';
@@ -191,9 +189,9 @@ class Editor {
         for (let i = 0; i < components.length; i++) {
             const x = this.canvas.width - rightOffset;
             const component = components[i];
-            ctx.fillStyle = taskbarColor;
+            ctx.fillStyle = this.palette[2];
             this.rect(new Rect(x, 0, component.maxWidth + this.taskbarOverdraw, this.taskbarHeight), flipMatrix);
-            ctx.fillStyle = taskbarTextColor;
+            ctx.fillStyle = this.palette[3];
             this.text(new Vec2(x, this.taskbarTextOffset.y), component.text, fontSize, flipMatrix);
             rightOffset -= component.maxWidth;
         }
@@ -207,8 +205,158 @@ class Editor {
             new Vec2(modeSize.width, this.taskbarHeight),
             new Vec2(0, this.taskbarHeight)
         ], flipMatrix);
-        ctx.fillStyle = modeTextColor;
+        ctx.fillStyle = this.palette[0];
         this.text(this.taskbarTextOffset.copy(), modeText, fontSize, flipMatrix);
+    }
+
+    /**
+     * @type {number[]}
+     */
+    gridSteps = [2, 5, 10];
+    /**
+     * @type {number}
+     */
+    gridMultiplier = 10;
+    /**
+     * @type {number}
+     */
+    gridBorder = 20;
+    /**
+     * @type {number}
+     */
+    minimumScreenGridSize = 20;
+    /**
+     * @type {number}
+     */
+    gridLineWidth = 2;
+    /**
+     * @type {number}
+     */
+    subLineOpacity = 1 / 3;
+    /**
+     * @type {number} In pixels
+     */
+    gridTextSize = 16;
+    /**
+     * @type {number} In pixels
+     */
+    gridTextOffset = 4;
+    /**
+     * @type {number}
+     */
+    maximumDecimalPlaces = 8;
+    /**
+     * @type {number}
+     */
+    textOutlineWidth = 5;
+
+    /**
+     * @param {Mat3} cameraMatrix 
+     * @param {number} width
+     * @param {number} height
+     */
+    drawGrid(cameraMatrix, width, height) {
+        const ctx = this.context;
+
+        const worldMatrix = this.getInverseCameraMatrix();
+        const borderRect = new Rect(
+            -this.gridBorder / this.zoom, 
+            -this.gridBorder / this.zoom,
+            width + this.gridBorder * 2 / this.zoom,
+            height + this.gridBorder * 2 / this.zoom
+        );
+        const worldCameraRect = new Rect(
+            0, 0, this.canvas.width, this.canvas.height
+        );
+        worldCameraRect.multiply(worldMatrix);
+        worldCameraRect.abs();
+
+        ctx.fillStyle = this.palette[0];
+        this.rect(borderRect.copy(), cameraMatrix);
+
+        const normalizedStep = this.minimumScreenGridSize / this.zoom;
+        const power = Math.log(normalizedStep) / Math.log(this.gridMultiplier);
+        const minGridStepOrder = Math.pow(this.gridMultiplier, Math.floor(power));
+
+        let cameraGridStep = minGridStepOrder;
+
+        for (let i = 0; i < this.gridSteps.length; i++) {
+            const gridStep = this.gridSteps[i];
+            if (minGridStepOrder * gridStep > normalizedStep) {
+                cameraGridStep *= gridStep;
+                break;
+            }
+        }
+
+        const zScale = this.gridLineWidth / this.zoom;
+        ctx.fillStyle = this.palette[3];
+
+        const minLineX = Math.max(0, Math.floor((worldCameraRect.min.x - this.gridLineWidth) / cameraGridStep) * cameraGridStep);
+        const maxLineX = Math.min(width, Math.floor((worldCameraRect.max.x + this.gridLineWidth) / cameraGridStep) * cameraGridStep);
+
+        const minLineY = Math.max(0, Math.floor((worldCameraRect.min.y - this.gridLineWidth) / cameraGridStep) * cameraGridStep);
+        const maxLineY = Math.min(height, Math.floor((worldCameraRect.max.y + this.gridLineWidth) / cameraGridStep) * cameraGridStep);
+
+        const screenBasePos = new Vec2(0, this.taskbarHeight);
+        screenBasePos.multiplyM3(worldMatrix);
+
+        ctx.strokeStyle = this.palette[0];
+        ctx.lineWidth = this.textOutlineWidth;
+
+        for (let i = minLineX; i <= maxLineX; i += cameraGridStep) {
+            const type = 1 - (Math.round(i / cameraGridStep) % 2);
+            ctx.globalAlpha = (1 - this.subLineOpacity) * type + this.subLineOpacity;
+            const lineRect = new Rect(
+                i-zScale * 0.5,
+                0,
+                zScale,
+                height
+            );
+            this.rect(lineRect, cameraMatrix);
+        }
+
+        // ctx.textBaseline = 'middle';
+
+        for (let i = minLineY; i <= maxLineY; i += cameraGridStep) {
+            const type = 1 - (Math.round(i / cameraGridStep) % 2);
+            ctx.globalAlpha = (1 - this.subLineOpacity) * type + this.subLineOpacity;
+            const lineRect = new Rect(
+                0,
+                i-zScale * 0.5,
+                width,
+                zScale
+            );
+            this.rect(lineRect, cameraMatrix);
+        }
+
+        ctx.globalAlpha = 1;
+
+        ctx.textAlign = 'center';
+
+        for (let i = minLineX; i <= maxLineX; i+= cameraGridStep) {
+            const type = Math.round(i / cameraGridStep) % 2;
+            if (type === 0) {
+                const clampedY = Math.max(Math.min(screenBasePos.y + this.gridTextOffset / this.zoom, height), -this.gridTextSize / this.zoom);
+                const pos = new Vec2(i, clampedY);
+                const str = i.toFixed(this.maximumDecimalPlaces).replace(/\.?0*$/, '');
+                this.outlinedText(pos, str, this.gridTextSize / this.zoom, this.textOutlineWidth, cameraMatrix);
+            }
+        }
+
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+
+        for (let i = minLineY; i <= maxLineY; i+= cameraGridStep) {
+            const type = Math.round(i / cameraGridStep) % 2;
+            if (type === 0) {
+                const clampedX = Math.max(Math.min(screenBasePos.x + this.gridTextOffset / this.zoom, width), -this.gridTextSize / this.zoom);
+                const pos = new Vec2(clampedX, i);
+                const str = i.toFixed(this.maximumDecimalPlaces).replace(/\.?0*$/, '');
+                this.outlinedText(pos, str, this.gridTextSize / this.zoom, this.textOutlineWidth, cameraMatrix);
+            }
+        }
+
+        ctx.textBaseline = 'alphabetic';
     }
 
     /**
@@ -219,6 +367,15 @@ class Editor {
         return Mat3.getTranslation(0, this.canvas.height) // Move everything down by a canvas length
             .dilate(this.zoom, -this.zoom) // Scale and flip everything
             .translate(-this.pos.x, -this.pos.y); // Translate to the correct position
+    }
+
+    /**
+     * @returns {Mat3}
+     */
+    getInverseCameraMatrix() {
+        const inverseZoom = 1 / this.zoom;
+        return Mat3.getTranslation(this.pos.x, this.pos.y)
+            .dilate(inverseZoom, inverseZoom);
     }
 
     /**
@@ -289,6 +446,22 @@ class Editor {
         const ctx = this.context;
         pos.multiplyM3(cameraMatrix);
         ctx.font = 'bold ' + size * cameraMatrix[0] + 'px "Courier New"';
+        ctx.fillText(str, pos.x, pos.y);
+    }
+
+    /**
+     * @param {Vec2} pos 
+     * @param {string} str 
+     * @param {number} size 
+     * @param {number} lineWidth 
+     * @param {Mat3} cameraMatrix 
+     */
+    outlinedText(pos, str, size, lineWidth, cameraMatrix) {
+        const ctx = this.context;
+        pos.multiplyM3(cameraMatrix);
+        ctx.font = 'bold ' + size * cameraMatrix[0] + 'px "Courier New"';
+        ctx.lineWidth = lineWidth;
+        ctx.strokeText(str, pos.x, pos.y);
         ctx.fillText(str, pos.x, pos.y);
     }
 
@@ -379,13 +552,16 @@ class EditorMode {
     getTaskbarComponents(fontSize) {
         return [];
     }
+
+    drawScreenElements() {}
 }
 
 class EditorMoveMode extends EditorMode {
-    minZoom = 0.1;
+    baseZoom = 100;
+    minZoom = 1;
     maxZoom = 1000;
 
-    maxPreciseDistance = 1000000;
+    maxPreciseDistance = 10000;
 
     /**
      * @param {Editor} editor 
@@ -401,16 +577,16 @@ class EditorMoveMode extends EditorMode {
         // Zooming
         if (Mouse.scroll !== 0) {
             const startingScale = Math.pow(editor.ZOOM_SCALE_FACTOR, Mouse.scroll);
-            const scale = Math.min(Math.max(this.minZoom, startingScale * editor.zoom), this.maxZoom) / editor.zoom;
+            const startingZoom = editor.zoom;
             const mouseVector = editor.getWorldMouseVector();
+            editor.zoom = Math.min(Math.max(startingScale * startingZoom, this.minZoom), this.maxZoom);
+            const scale = editor.zoom / startingZoom;
 
             const transformMatrix = Mat3.getTranslation(mouseVector.x, mouseVector.y)
                 .dilate(1 / scale, 1 / scale)
                 .translate(-mouseVector.x, -mouseVector.y);
 
             editor.pos.multiplyM3(transformMatrix);
-
-            editor.zoom *= scale;
         }
 
         // Panning
@@ -431,11 +607,11 @@ class EditorMoveMode extends EditorMode {
         let precision = Math.max(worldMouseVector.x, worldMouseVector.y) >= this.maxPreciseDistance ? 0 : 2;
 
         const cursorPosText = ' ' + worldMouseVector.x.toFixed(precision) + ', ' + worldMouseVector.y.toFixed(precision);
-        const cursorPosSize = this.editor.measureText(' 100000.00, 100000.00 ', fontSize, matrix).width;
+        const cursorPosSize = this.editor.measureText(' -1000.00, -1000.00 ', fontSize, matrix).width;
 
-        const zoomMaxText = ' ' + this.maxZoom / this.minZoom + '% ';
+        const zoomMaxText = ' ' + this.maxZoom / this.editor.defaultZoom * 100 + '% ';
 
-        const zoomText = (Math.round(this.editor.zoom / this.minZoom) + '% ').padStart(zoomMaxText.length, ' ');
+        const zoomText = (Math.round(this.editor.zoom / this.editor.defaultZoom * 100) + '% ').padStart(zoomMaxText.length, ' ');
         const zoomSize = this.editor.measureText(zoomMaxText, fontSize, matrix).width;
 
         return [

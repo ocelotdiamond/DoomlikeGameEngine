@@ -81,17 +81,17 @@ function loop(time, lastTime, player, editor, mainWrapper) {
 // main(editor);
 
 const tests = [
-    // new Line2D(new Vec2(5, 0), new Vec2(0, 5)),
-    // new Line2D(new Vec2(0, 5), new Vec2(5, 0)),
-    // new Line2D(new Vec2(0, 0), new Vec2(5, 5)),
-    // new Line2D(new Vec2(5, 5), new Vec2(0, 0)),
-    // new Line2D(new Vec2(0, 0), new Vec2(5, 3)),
-    // new Line2D(new Vec2(0, 0), new Vec2(3, 5)),
-    // new Line2D(new Vec2(0, 0), new Vec2(5, 0)),
-    // new Line2D(new Vec2(0, 0), new Vec2(0, 5)),
-    // new Line2D(new Vec2(0, 0), new Vec2(0, 0)),
-    // new Line2D(new Vec2(0, 3), new Vec2(3, 0)),
-    // new Line2D(new Vec2(0, 0), new Vec2(0, 0.9)),
+    new Line2D(new Vec2(5, 0), new Vec2(0, 5)),
+    new Line2D(new Vec2(0, 5), new Vec2(5, 0)),
+    new Line2D(new Vec2(0, 0), new Vec2(5, 5)),
+    new Line2D(new Vec2(5, 5), new Vec2(0, 0)),
+    new Line2D(new Vec2(0, 0), new Vec2(5, 3)),
+    new Line2D(new Vec2(0, 0), new Vec2(3, 5)),
+    new Line2D(new Vec2(0, 0), new Vec2(5, 0)),
+    new Line2D(new Vec2(0, 0), new Vec2(0, 5)),
+    new Line2D(new Vec2(0, 0), new Vec2(0, 0)),
+    new Line2D(new Vec2(0, 3), new Vec2(3, 0)),
+    new Line2D(new Vec2(0, 0), new Vec2(0, 0.9)),
     new Line2D(new Vec2(9.23, 4.1), new Vec2(3.84, -0.2)),
     new Line2D(new Vec2(-2.05, 3.98), new Vec2(14.46, 21.33)),
     new Line2D(new Vec2(6.6, 4.91), new Vec2(2.3, -12.32)),
@@ -99,9 +99,7 @@ const tests = [
 ];
 
 const fns = [
-    // 'getIntersectingRegions',
-    'getPoints',
-    'bLine'
+    'getIntersectingPoints'
 ]
 
 for (let i = 0; i < tests.length; i++) {
@@ -149,7 +147,7 @@ for (let i = 0; i < tests.length; i++) {
 }
 
 const r = 10;
-const c = 1e+6;
+const c = 1e+7;
 
 const lines = [];
 
@@ -160,33 +158,9 @@ for (let i = 0; i < c; i++) {
     ));
 }
 
-const start1 = Date.now();
-for (let j = 0; j < c; j++) {
-    //lines[j].getIntersectingRegions();
-}
-console.error('getIntersectingRegions total time: ' + (Date.now() - start1) + 'ms');
-console.error('getIntersectingRegions time per call: ' + (Date.now() - start1) / c +'ms');
-
 const start2 = Date.now();
 for (let j = 0; j < c; j++) {
-    //lines[j].getPoints();
+    lines[j].getIntersectingPoints();
 }
-console.error('getPoints total time: ' + (Date.now() - start2) + 'ms');
-console.error('getPoints time per call: ' + (Date.now() - start2) / c +'ms');
-
-const start3 = Date.now();
-for (let j = 0; j < c; j++) {
-    //lines[j].bLine();
-}
-console.error('bLine total time: ' + (Date.now() - start3) + 'ms');
-console.error('bLine time per call: ' + (Date.now() - start3) / c +'ms');
-
-const start4 = Date.now();
-let n = 0;
-
-for (let i = 0; i < c; i++) {
-    for (let j = 0; j < r; j++) {
-        n = (n + c) / r;
-    }
-}
-console.error('reference time: ' + (Date.now() - start4) + 'ms');
+console.error('getIntersectingPoints total time: ' + (Date.now() - start2) + 'ms');
+console.error('getIntersectingPoints time per call: ' + (Date.now() - start2) / c +'ms');

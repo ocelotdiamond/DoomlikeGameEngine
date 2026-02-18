@@ -664,53 +664,22 @@ class Line2D {
 
     /**
      * Similar to finding a list of pixels a line intersects, this function returns a list of square regions the line intersects.
-     * They may not be in order. WARNING: This function has bugs! It may not list regions that are actually passed through. Here
-     * be dragons!
      * @param {number} gridScale 
      * @returns {Vec2[]}
      */
-    getIntersectingRegions(gridScale = 1) {
-        const points = [];
+    getIntersectingRegions(gridScale) {
+        const scalar = 1 / gridScale;
+        // The reason for doing things in this order is to maintain the same objects as point1 and point2 instead of replacing them
+        const temp1 = this.point1;
+        this.point1 = this.point1.copy();
+        this.point1.multiplyScalar(scalar);
+        const temp2 = this.point2;
+        this.point2 = this.point2.copy();
+        this.point2.multiplyScalar(scalar);
 
-        const x1 = this.point1.x / gridScale;
-        const x2 = this.point2.x / gridScale;
-        const y1 = this.point1.y / gridScale;
-        const y2 = this.point2.y / gridScale;
-
-        const fMinX = Math.floor(Math.min(x1, x2));
-        const fMinY = Math.floor(Math.min(y1, y2));
-
-        const fdx = Math.floor(Math.max(x1, x2)) - fMinX + 1;
-        const fdy = Math.floor(Math.max(y1, y2)) - fMinY + 1;
-
-        const ixy = (y2 - y1) / (x2 - x1);
-        const iyx = (x2 - x1) / (y2 - y1);
-
-        const added = new Uint8Array(fdx * fdy);
-
-        points.push(new Vec2(Math.floor(x1) * gridScale, Math.floor(y1) * gridScale));
-        added[(Math.floor(x1) - fMinX) + fdx * (Math.floor(y1) - fMinY)] = 1;
-
-        const xOffset = Math.sign(x2 - x1);
-        if (xOffset !== 0) {
-            for (let x = Math.floor(x1) + xOffset; x * xOffset <= Math.floor(x2) * xOffset; x += xOffset) {
-                const y = Math.floor((x - x1) * ixy + y1);
-                points.push(new Vec2(x * gridScale, y * gridScale));
-                added[(x - fMinX) + fdx * (y - fMinY)] = 1;
-            }
-        }
-
-        const yOffset = Math.sign(y2 - y1);
-        if (yOffset !== 0) {
-            for (let y = Math.floor(y1) + yOffset; y * yOffset <= Math.floor(y2) * yOffset; y += yOffset) {
-                const x = Math.floor((y - y1) * iyx + x1);
-                if (added[(x - fMinX) + fdx * (y - fMinY)] === 0) {
-                    added[(x - fMinX) + fdx * (y - fMinY)] = 2;
-                    points.push(new Vec2(x * gridScale, y * gridScale));
-                }
-            }
-        }
-
+        const points = this.getIntersectingPoints();
+        this.point1 = temp1;
+        this.point2 = temp2;
         return points;
     }
 
@@ -718,17 +687,17 @@ class Line2D {
      * Taken from https://aaaa.sh/creatures/dda-algorithm-interactive/
      * @returns {Vec2[]}
      */
-    getPoints() {
-        const points = [];
-
-        let rd = this.getDirectionVector();
-        rd.normalize();
-
-        if (isNaN(rd.x)) {
+    getIntersectingPoints() {
+        if (Math.floor(this.point1.x) === Math.floor(this.point2.x) && Math.floor(this.point1.y) === Math.floor(this.point2.y)) {
             const vec = this.point1.copy();
             vec.floor();
             return [vec];
         }
+
+        const points = [];
+
+        let rd = this.getDirectionVector();
+        rd.normalize();
 
         let step = rd.sign();
 
@@ -737,120 +706,61 @@ class Line2D {
 
         let rayUnitStepSize = new Vec2(
             Math.sqrt(1 + (rd.y * rd.y) / (rd.x * rd.x)), 
-            Math.sqrt(1 + (rd.x * rd.x) / (rd.y * rd.y)),
-        )
+            Math.sqrt(1 + (rd.x * rd.x) / (rd.y * rd.y))
+        );
 
         let rayLength = new Vec2(0, 0);
 
         let roFract = this.point1.copy();
         roFract.subtract(mapCheck);
         if (rd.x < 0) {
-            rayLength.x = roFract.x * rayUnitStepSize.x
+            rayLength.x = roFract.x * rayUnitStepSize.x;
         } else {
-            rayLength.x = (1 - roFract.x) * rayUnitStepSize.x
+            rayLength.x = (1 - roFract.x) * rayUnitStepSize.x;
         }
 
         if (rd.y < 0) {
-            rayLength.y = roFract.y * rayUnitStepSize.y
+            rayLength.y = roFract.y * rayUnitStepSize.y;
         } else {
-            rayLength.y = (1 - roFract.y) * rayUnitStepSize.y
+            rayLength.y = (1 - roFract.y) * rayUnitStepSize.y;
         }
 
-        points.push(mapCheck.copy())
+        const thisLenX = Math.floor(this.point1.x) - Math.floor(this.point2.x);
+        const thisLenY = Math.floor(this.point1.y) - Math.floor(this.point2.y);
+        const thisLen = thisLenX * thisLenX + thisLenY * thisLenY;
+        const vecLen = new Vec2(0, 0);
 
-        const len = this.length;
+        if (rd.x > 0) {
+            while (vecLen.sqLength <= thisLen) {
+                points.push(mapCheck.copy());
 
-        while (Math.min(rayLength.x, rayLength.y) <= len) {
-            if (rayLength.x > rayLength.y) {
-                mapCheck.y += step.y
-                rayLength.y += rayUnitStepSize.y
-            } else {
-                mapCheck.x += step.x
-                rayLength.x += rayUnitStepSize.x
+                if (rayLength.x > rayLength.y) {
+                    mapCheck.y += step.y;
+                    vecLen.y += step.y;
+                    rayLength.y += rayUnitStepSize.y;
+                } else {
+                    mapCheck.x += step.x;
+                    vecLen.x += step.x;
+                    rayLength.x += rayUnitStepSize.x;
+                }
             }
+        } else {
+            while (vecLen.sqLength <= thisLen) {
+                points.push(mapCheck.copy());
 
-            points.push(mapCheck.copy())
-        }
-
-        const end = this.point2.copy();
-        end.floor();
-
-        if (!points[points.length - 1].equals(end)) {
-            points.push(end);
+                if (rayLength.x < rayLength.y) {
+                    mapCheck.x += step.x;
+                    vecLen.x += step.x;
+                    rayLength.x += rayUnitStepSize.x;
+                } else {
+                    mapCheck.y += step.y;
+                    vecLen.y += step.y;
+                    rayLength.y += rayUnitStepSize.y;
+                }
+            }
         }
 
         return points;
-    }
-
-    bLine() {
-        const pixels = [];
-
-        let x1 = this.point1.x;
-        let y1 = this.point1.y;
-        let x2 = this.point2.x;
-        let y2 = this.point2.y;
-
-        if (x2 < x1) {
-            let temp = x1;
-            x1 = x2;
-            x2 = temp;
-            temp = y1;
-            y1 = y2;
-            y2 = temp;
-        }
-
-        const dx = Math.abs(x2 - x1);
-        const dy = Math.abs(y2 - y1);
-        const sy = Math.sign(y2 - y1);
-        let err = dx - dy;
-
-        x1 = Math.floor(x1);
-        y1 = Math.floor(y1);
-        x2 = Math.floor(x2);
-        y2 = Math.floor(y2);
-
-        pixels.push(new Vec2(x1, y1));
-
-        if (dx === 0 && dy === 0) {
-            return pixels;
-        }
-
-        while (x1 !== x2 || y1 !== y2) {
-            const e2 = err << 1;
-            let hit = false;
-
-            if (Math.abs(e2 + dy) > Math.abs(e2 - dx)) {
-                if (e2 > -dy) {
-                    hit = true;
-                    err -= dy;
-                    x1++;
-                }
-                if (e2 < dx) {
-                    if (hit) {
-                        pixels.push(new Vec2(x1, y1));
-                    }
-                    err += dx;
-                    y1 += sy;
-                }
-            } else {
-                if (e2 < dx) {
-                    hit = true;
-                    err += dx;
-                    y1 += sy;
-                }
-                if (e2 > -dy) {
-                    if (hit) {
-                        pixels.push(new Vec2(x1, y1));
-                    }
-                    err -= dy;
-                    x1++;
-                }
-            }
-
-            pixels.push(new Vec2(x1, y1));
-        }
-
-        return pixels;
     }
 
     /**
@@ -858,6 +768,12 @@ class Line2D {
      */
     getDirectionVector() {
         return new Vec2(this.point2.x - this.point1.x, this.point2.y - this.point1.y);
+    }
+
+    invert() {
+        const temp = this.point1;
+        this.point1 = this.point2;
+        this.point2 = temp;
     }
 
     get sqLength() {

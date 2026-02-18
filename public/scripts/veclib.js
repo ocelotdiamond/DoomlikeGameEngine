@@ -782,6 +782,77 @@ class Line2D {
         return points;
     }
 
+    bLine() {
+        const pixels = [];
+
+        let x1 = this.point1.x;
+        let y1 = this.point1.y;
+        let x2 = this.point2.x;
+        let y2 = this.point2.y;
+
+        if (x2 < x1) {
+            let temp = x1;
+            x1 = x2;
+            x2 = temp;
+            temp = y1;
+            y1 = y2;
+            y2 = temp;
+        }
+
+        const dx = Math.abs(x2 - x1);
+        const dy = Math.abs(y2 - y1);
+        const sy = Math.sign(y2 - y1);
+        let err = dx - dy;
+
+        x1 = Math.floor(x1);
+        y1 = Math.floor(y1);
+        x2 = Math.floor(x2);
+        y2 = Math.floor(y2);
+
+        pixels.push(new Vec2(x1, y1));
+
+        if (dx === 0 && dy === 0) {
+            return pixels;
+        }
+
+        while (x1 !== x2 || y1 !== y2) {
+            const e2 = err << 1;
+            let hit = false;
+
+            if (Math.abs(e2 + dy) > Math.abs(e2 - dx)) {
+                if (e2 > -dy) {
+                    hit = true;
+                    err -= dy;
+                    x1++;
+                }
+                if (e2 < dx) {
+                    if (hit) {
+                        pixels.push(new Vec2(x1, y1));
+                    }
+                    err += dx;
+                    y1 += sy;
+                }
+            } else {
+                if (e2 < dx) {
+                    hit = true;
+                    err += dx;
+                    y1 += sy;
+                }
+                if (e2 > -dy) {
+                    if (hit) {
+                        pixels.push(new Vec2(x1, y1));
+                    }
+                    err -= dy;
+                    x1++;
+                }
+            }
+
+            pixels.push(new Vec2(x1, y1));
+        }
+
+        return pixels;
+    }
+
     /**
      * @returns {Vec2}
      */

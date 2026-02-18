@@ -81,25 +81,31 @@ function loop(time, lastTime, player, editor, mainWrapper) {
 // main(editor);
 
 const tests = [
-    new Line2D(new Vec2(5, 0), new Vec2(0, 5)),
-    new Line2D(new Vec2(0, 5), new Vec2(5, 0)),
-    new Line2D(new Vec2(0, 0), new Vec2(5, 5)),
-    new Line2D(new Vec2(5, 5), new Vec2(0, 0)),
-    new Line2D(new Vec2(0, 0), new Vec2(5, 3)),
-    new Line2D(new Vec2(0, 0), new Vec2(3, 5)),
-    new Line2D(new Vec2(0, 0), new Vec2(5, 0)),
-    new Line2D(new Vec2(0, 0), new Vec2(0, 5)),
-    new Line2D(new Vec2(0, 0), new Vec2(0, 0)),
-    new Line2D(new Vec2(0, 3), new Vec2(3, 0))
+    // new Line2D(new Vec2(5, 0), new Vec2(0, 5)),
+    // new Line2D(new Vec2(0, 5), new Vec2(5, 0)),
+    // new Line2D(new Vec2(0, 0), new Vec2(5, 5)),
+    // new Line2D(new Vec2(5, 5), new Vec2(0, 0)),
+    // new Line2D(new Vec2(0, 0), new Vec2(5, 3)),
+    // new Line2D(new Vec2(0, 0), new Vec2(3, 5)),
+    // new Line2D(new Vec2(0, 0), new Vec2(5, 0)),
+    // new Line2D(new Vec2(0, 0), new Vec2(0, 5)),
+    // new Line2D(new Vec2(0, 0), new Vec2(0, 0)),
+    // new Line2D(new Vec2(0, 3), new Vec2(3, 0)),
+    // new Line2D(new Vec2(0, 0), new Vec2(0, 0.9)),
+    new Line2D(new Vec2(9.23, 4.1), new Vec2(3.84, -0.2)),
+    new Line2D(new Vec2(-2.05, 3.98), new Vec2(14.46, 21.33)),
+    new Line2D(new Vec2(6.6, 4.91), new Vec2(2.3, -12.32)),
+    new Line2D(new Vec2(-9.23, -4.1), new Vec2(6.84, -12.2)),
 ];
 
 const fns = [
-    'getIntersectingRegions',
-    'getPoints'
+    // 'getIntersectingRegions',
+    'getPoints',
+    'bLine'
 ]
 
 for (let i = 0; i < tests.length; i++) {
-    console.error(`Rendering line <${tests[i].point1.x}, ${tests[i].point1.y}> -> <${tests[i].point2.x}, ${tests[i].point2.y}>`);
+    console.error(`Rendering line (${tests[i].point1.x}, ${tests[i].point1.y}), (${tests[i].point2.x}, ${tests[i].point2.y})`);
     for (let j = 0; j < fns.length; j++) {
         console.warn('Using function: ' + fns[j]);
         const pts = tests[i][fns[j]]();
@@ -117,7 +123,7 @@ for (let i = 0; i < tests.length; i++) {
             bRect.max.y = Math.max(bRect.max.y, pts[i].y);
         }
 
-        console.log('Outputs: [' + pts.map(e => `${e.x}, ${e.y}`).join('], [') + ']\n');
+        console.log('Outputs: (' + pts.map(e => `${e.x}, ${e.y}`).join('), (') + ')');
 
         const added = new Array((bRect.w + 1) * (bRect.h + 1));
 
@@ -143,28 +149,44 @@ for (let i = 0; i < tests.length; i++) {
 }
 
 const r = 10;
-const c = 1e+8;
+const c = 1e+6;
+
+const lines = [];
+
+for (let i = 0; i < c; i++) {
+    lines.push(new Line2D(
+        new Vec2(Math.floor(Math.random() * r), Math.floor(Math.random() * r)),
+        new Vec2(Math.floor(Math.random() * r), Math.floor(Math.random() * r))
+    ));
+}
 
 const start1 = Date.now();
 for (let j = 0; j < c; j++) {
-    const line = new Line2D(
-        new Vec2(Math.random() * r, Math.random() * r),
-        new Vec2(Math.random() * r, Math.random() * r)
-    );
-
-    line.getIntersectingRegions();
+    //lines[j].getIntersectingRegions();
 }
 console.error('getIntersectingRegions total time: ' + (Date.now() - start1) + 'ms');
 console.error('getIntersectingRegions time per call: ' + (Date.now() - start1) / c +'ms');
 
 const start2 = Date.now();
 for (let j = 0; j < c; j++) {
-    const line = new Line2D(
-        new Vec2(Math.random() * r, Math.random() * r),
-        new Vec2(Math.random() * r, Math.random() * r)
-    );
-
-    line.getPoints();
+    //lines[j].getPoints();
 }
 console.error('getPoints total time: ' + (Date.now() - start2) + 'ms');
 console.error('getPoints time per call: ' + (Date.now() - start2) / c +'ms');
+
+const start3 = Date.now();
+for (let j = 0; j < c; j++) {
+    //lines[j].bLine();
+}
+console.error('bLine total time: ' + (Date.now() - start3) + 'ms');
+console.error('bLine time per call: ' + (Date.now() - start3) / c +'ms');
+
+const start4 = Date.now();
+let n = 0;
+
+for (let i = 0; i < c; i++) {
+    for (let j = 0; j < r; j++) {
+        n = (n + c) / r;
+    }
+}
+console.error('reference time: ' + (Date.now() - start4) + 'ms');

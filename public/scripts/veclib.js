@@ -1,52 +1,60 @@
-class Vec2 extends Float32Array {
+class Vec2 {
+    /**
+     * @type {number}
+     */
+    x;
+    /**
+     * @type {number}
+     */
+    y;
+
     /**
      * @param {number} x 
      * @param {number} y 
      */
     constructor(x, y) {
-        super(2)
-        this[0] = x;
-        this[1] = y;
+        this.x = x;
+        this.y = y;
     }
 
     /**
      * @param {Vec2} vector 
      */
     add(vector) {
-        this[0] += vector[0];
-        this[1] += vector[1];
+        this.x += vector.x;
+        this.y += vector.y;
     }
 
     /**
      * @param {Vec2} vector 
      */
     subtract(vector) {
-        this[0] -= vector[0];
-        this[1] -= vector[1];
+        this.x -= vector.x;
+        this.y -= vector.y;
     }
 
     /**
      * @param {Mat2} mat 
      */
     multiply(mat) {
-        const v0 = this[0];
-        const v1 = this[1];
+        const v0 = this.x;
+        const v1 = this.y;
 
-        this[0] = v0 * mat[0] + v1 * mat[2];
-        this[1] = v0 * mat[1] + v1 * mat[3];
+        this.x = v0 * mat[0] + v1 * mat[2];
+        this.y = v0 * mat[1] + v1 * mat[3];
     }
 
     /**
      * @param {Mat3} mat 
      */
     multiplyM3(mat) {
-        const v0 = this[0];
-        const v1 = this[1];
+        const v0 = this.x;
+        const v1 = this.y;
         
         const iz = 1 / (v0 * mat[2] + v1 * mat[5] + mat[8]);
 
-        this[0] = (v0 * mat[0] + v1 * mat[3] + mat[6]) * iz;
-        this[1] = (v0 * mat[1] + v1 * mat[4] + mat[7]) * iz;
+        this.x = (v0 * mat[0] + v1 * mat[3] + mat[6]) * iz;
+        this.y = (v0 * mat[1] + v1 * mat[4] + mat[7]) * iz;
     }
 
     /**
@@ -54,8 +62,8 @@ class Vec2 extends Float32Array {
      * @returns {Vec3}
      */
     multiplyM4(mat) {
-        const v0 = this[0];
-        const v1 = this[1];
+        const v0 = this.x;
+        const v1 = this.y;
         
         const iw = 1 / (v0 * mat[3] + v1 * mat[7] + mat[15]);
 
@@ -70,39 +78,39 @@ class Vec2 extends Float32Array {
      * @param {number} n 
      */
     multiplyScalar(n) {
-        this[0] *= n;
-        this[1] *= n;
+        this.x *= n;
+        this.y *= n;
     }
 
     normalize() {
         const invSqrt = 1 / Math.sqrt(this[0] * this[0] + this[1] * this[1]);
-        this[0] *= invSqrt;
-        this[1] *= invSqrt;
+        this.x *= invSqrt;
+        this.y *= invSqrt;
     }
 
     /**
      * @returns {Vec2} `Vec2` representing the signs of each component of this vector.
      */
     sign() {
-        return new Vec2(Math.sign(this[0]), Math.sign(this[1]));
+        return new Vec2(Math.sign(this.x), Math.sign(this.y));
     }
 
     floor() {
-        this[0] = Math.floor(this[0]);
-        this[1] = Math.floor(this[1]);
+        this.x = Math.floor(this.x);
+        this.y = Math.floor(this.y);
     }
 
     ceil() {
-        this[0] = Math.ceil(this[0]);
-        this[1] = Math.ceil(this[1]);
+        this.x = Math.ceil(this.x);
+        this.y = Math.ceil(this.y);
     }
 
     get sqLength() {
-        return this[0] * this[0] + this[1] * this[1];
+        return this.x * this.x + this.y * this.y;
     }
 
     get length() {
-        return Math.sqrt(this[0] * this[0] + this[1] * this[1]);
+        return Math.sqrt(this.x * this.x + this.y * this.y);
     }
 
     /**
@@ -110,8 +118,8 @@ class Vec2 extends Float32Array {
      * @returns {number}
      */
     sqDistance(other) {
-        const dx = this[0] - other[0];
-        const dy = this[1] - other[1];
+        const dx = this.x - other.x;
+        const dy = this.y - other.y;
         return dx * dx + dy * dy;
     }
 
@@ -120,8 +128,8 @@ class Vec2 extends Float32Array {
      * @returns {number}
      */
     distance(other) {
-        const dx = this[0] - other[0];
-        const dy = this[1] - other[1];
+        const dx = this.x - other.x;
+        const dy = this.y - other.y;
         return Math.sqrt(dx * dx + dy * dy);
     }
 
@@ -130,7 +138,7 @@ class Vec2 extends Float32Array {
      * @returns {number}
      */
     dot(other) {
-        return this[0] * other[0] + this[1] * other[1];
+        return this.x * other.x + this.y * other.y;
     }
 
     /**
@@ -138,85 +146,86 @@ class Vec2 extends Float32Array {
      * @returns {boolean}
      */
     equals(other) {
-        return this[0] === other[0] && this[1] === other[1];
+        return this.x === other.x && this.y === other.y;
     }
-
-    get x() {return this[0]}
-    /**
-     * @param {number} n 
-     */
-    set x(n) {this[0] = n}
-    get y() {return this[1]}
-    /**
-     * @param {number} n 
-     */
-    set y(n) {this[1] = n}
 
     /**
      * @returns {Vec2}
      */
     copy() {
-        return new Vec2(this[0], this[1]);
+        return new Vec2(this.x, this.y);
     }
 }
 
-class Vec3 extends Float32Array {
+class Vec3 {
+    /**
+     * @type {number}
+     */
+    x;
+    /**
+     * @type {number}
+     */
+    y;
+    /**
+     * @type {number}
+     */
+    z;
+
     /**
      * @param {number} x 
      * @param {number} y 
      * @param {number} z 
      */
     constructor(x, y, z) {
-        super(3)
-        this[0] = x;
-        this[1] = y;
-        this[2] = z;
+        this.x = x;
+        this.y = y;
+        this.z = z;
     }
 
     /**
      * @param {Vec3} vector 
      */
     add(vector) {
-        this[0] += vector[0];
-        this[1] += vector[1];
-        this[2] += vector[2];
+        this.x += vector.x;
+        this.y += vector.y;
+        this.z += vector.z;
     }
 
     /**
      * @param {Mat3} mat 
      */
     multiply(mat) {
-        const v0 = this[0];
-        const v1 = this[1];
-        const v2 = this[1];
+        const v0 = this.x;
+        const v1 = this.y;
+        const v2 = this.z;
 
-        this[0] = v0 * mat[0] + v1 * mat[3] + v2 * mat[6];
-        this[1] = v0 * mat[1] + v1 * mat[4] + v2 * mat[7];
-        this[2] = v0 * mat[2] + v1 * mat[5] + v2 * mat[8];
+        this.x = v0 * mat[0] + v1 * mat[3] + v2 * mat[6];
+        this.y = v0 * mat[1] + v1 * mat[4] + v2 * mat[7];
+        this.z = v0 * mat[2] + v1 * mat[5] + v2 * mat[8];
     }
 
     /**
      * @param {Mat4} mat 
      */
     multiplyM4(mat) {
-        const v0 = this[0];
-        const v1 = this[1];
-        const v2 = this[2];
+        const v0 = this.x;
+        const v1 = this.y;
+        const v2 = this.z;
 
         const iw = 1 / (v0 * mat[3] + v1 * mat[7] + v2 * mat[11] + mat[15]);
 
-        this[0] = (v0 * mat[0] + v1 * mat[4] + v2 * mat[8] + mat[12]) * iw;
-        this[1] = (v0 * mat[1] + v1 * mat[5] + v2 * mat[9] + mat[13]) * iw;
-        this[2] = (v0 * mat[2] + v1 * mat[6] + v2 * mat[10] + mat[14]) * iw;
+        this.x = (v0 * mat[0] + v1 * mat[4] + v2 * mat[8] + mat[12]) * iw;
+        this.y = (v0 * mat[1] + v1 * mat[5] + v2 * mat[9] + mat[13]) * iw;
+        this.z = (v0 * mat[2] + v1 * mat[6] + v2 * mat[10] + mat[14]) * iw;
     }
 
     /**
      * @param {number} n 
      */
     multiplyScalar(n) {
-        this[0] *= n;
-        this[1] *= n;
-        this[2] *= n;
+        this.x *= n;
+        this.y *= n;
+        this.z *= n;
     }
 
     /**
@@ -224,34 +233,35 @@ class Vec3 extends Float32Array {
      * @returns {boolean}
      */
     equals(other) {
-        return this[0] === other[0] && this[1] === other[1] && this[2] === other[2];
+        return this.x === other.x && this.y === other.y && this.z === other.z;
     }
-
-    get x() {return this[0]}
-    /**
-     * @param {number} n 
-     */
-    set x(n) {this[0] = n}
-    get y() {return this[1]}
-    /**
-     * @param {number} n 
-     */
-    set y(n) {this[1] = n}
-    get z() {return this[2]}
-    /**
-     * @param {number} n 
-     */
-    set z(n) {this[2] = n}
 
     /**
      * @returns {Vec3}
      */
     copy() {
-        return new Vec3(this[0], this[1], this[2]);
+        return new Vec3(this.x, this.y, this.z);
     }
 }
 
-class Vec4 extends Float32Array {
+class Vec4 {
+    /**
+     * @type {number}
+     */
+    x;
+    /**
+     * @type {number}
+     */
+    y;
+    /**
+     * @type {number}
+     */
+    z;
+    /**
+     * @type {number}
+     */
+    w;
+
     /**
      * @param {number} x 
      * @param {number} y 
@@ -259,46 +269,45 @@ class Vec4 extends Float32Array {
      * @param {number} w 
      */
     constructor(x, y, z, w) {
-        super(4);
-        this[0] = x;
-        this[1] = y;
-        this[2] = z;
-        this[3] = w;
+        this.x = x;
+        this.y = y;
+        this.z = z;
+        this.w = w;
     }
 
     /**
      * @param {Vec4} vector 
      */
     add(vector) {
-        this[0] += vector[0];
-        this[1] += vector[1];
-        this[2] += vector[2];
-        this[3] += vector[3];
+        this.x += vector.x;
+        this.y += vector.y;
+        this.z += vector.z;
+        this.w += vector.w;
     }
 
     /**
      * @param {Mat4} mat 
      */
     multiply(mat) {
-        const v0 = this[0];
-        const v1 = this[1];
-        const v2 = this[2];
-        const v3 = this[3];
+        const v0 = this.x;
+        const v1 = this.y;
+        const v2 = this.z;
+        const v3 = this.w;
 
-        this[0] = v0 * mat[0] + v1 * mat[4] + v2 * mat[8] + v3 * mat[12];
-        this[1] = v0 * mat[1] + v1 * mat[5] + v2 * mat[9] + v3 * mat[13];
-        this[2] = v0 * mat[2] + v1 * mat[6] + v2 * mat[10] + v3 * mat[14];
-        this[3] = v0 * mat[3] + v1 * mat[7] + v2 * mat[12] + v3 * mat[15];
+        this.x = v0 * mat[0] + v1 * mat[4] + v2 * mat[8] + v3 * mat[12];
+        this.y = v0 * mat[1] + v1 * mat[5] + v2 * mat[9] + v3 * mat[13];
+        this.z = v0 * mat[2] + v1 * mat[6] + v2 * mat[10] + v3 * mat[14];
+        this.w = v0 * mat[3] + v1 * mat[7] + v2 * mat[12] + v3 * mat[15];
     }
 
     /**
      * @param {number} n
      */
     multiplyScalar(n) {
-        this[0] *= n;
-        this[1] *= n;
-        this[2] *= n;
-        this[3] *= n;
+        this.x *= n;
+        this.y *= n;
+        this.z *= n;
+        this.w *= n;
     }
 
     /**
@@ -309,41 +318,41 @@ class Vec4 extends Float32Array {
      */
     toRGB() {
         const i = Math.floor(this[0] * 6);
-        const f = this[0] * 6 - i;
-        const p = this[2] * (1 - this[1]);
-        const q = this[2] * (1 - f * this[1]);
-        const t = this[2] * (1 - (1 - f) * this[1]);
+        const f = this.x * 6 - i;
+        const p = this.z * (1 - this.y);
+        const q = this.z * (1 - f * this.y);
+        const t = this.z * (1 - (1 - f) * this.y);
 
         switch (i % 6) {
             case 0:
-                this[0] = this[2];
-                this[1] = t;
-                this[2] = p;
+                this.x = this.z;
+                this.y = t;
+                this.z = p;
                 break;
             case 1:
-                this[0] = q;
-                this[1] = this[2];
-                this[2] = p;
+                this.x = q;
+                this.y = this.z;
+                this.z = p;
                 break;
             case 2:
-                this[0] = p;
-                this[1] = this[2];
-                this[2] = t;
+                this.x = p;
+                this.y = this.z;
+                this.z = t;
                 break;
             case 3:
-                this[0] = p;
-                this[1] = q;
-                this[2] = this[2];
+                this.x = p;
+                this.y = q;
+                this.z = this.z;
                 break;
             case 4:
-                this[0] = t;
-                this[1] = p;
-                this[2] = this[2];
+                this.x = t;
+                this.y = p;
+                this.z = this.z;
                 break;
             case 5:
-                this[0] = this[2];
-                this[1] = p;
-                this[2] = q;
+                this.x = this.z;
+                this.y = p;
+                this.z = q;
                 break;
         }
     }
@@ -355,30 +364,30 @@ class Vec4 extends Float32Array {
      * in the range 0 - 1
      */
     toHSV() {
-        const max = Math.max(this[0], this[1], this[2]);
-        const min = Math.min(this[0], this[1], this[2]);
+        const max = Math.max(this.x, this.y, this.z);
+        const min = Math.min(this.x, this.y, this.z);
 
         const d = max - min;
         const s = max === 0 ? 0 : d / max;
 
         if (max === min) {
-            this[0] = 0;
+            this.x = 0;
         } else {
             switch (max) {
-                case this[0]:
-                    this[0] = ((this[1] - this[2]) / d + (this[1] < this[2] ? 6 : 0)) / 6;
+                case this.x:
+                    this[0] = ((this.y - this.z) / d + (this.y < this.z ? 6 : 0)) / 6;
                     break;
-                case this[1]:
-                    this[0] = ((this[2] - this[0]) / d + 2) / 6;
+                case this.y:
+                    this[0] = ((this.z - this.x) / d + 2) / 6;
                     break;
-                case this[2]:
-                    this[0] = ((this[0] - this[1]) / d + 4) / 6;
+                case this.z:
+                    this[0] = ((this.x - this.y) / d + 4) / 6;
                     break;
             }
         }
 
-        this[1] = s;
-        this[2] = max;
+        this.y = s;
+        this.z = max;
     }
 
     /**
@@ -386,35 +395,14 @@ class Vec4 extends Float32Array {
      * @returns {boolean}
      */
     equals(other) {
-        return this[0] === other[0] && this[1] === other[1] && this[2] === other[2] && this[3] === other[3];
+        return this.x === other.x && this.y === other.y && this.z === other.z && this.w === other.w;
     }
-
-    get x() {return this[0]}
-    /**
-     * @param {number} n 
-     */
-    set x(n) {this[0] = n}
-    get y() {return this[1]}
-    /**
-     * @param {number} n 
-     */
-    set y(n) {this[1] = n}
-    get z() {return this[2]}
-    /**
-     * @param {number} n 
-     */
-    set z(n) {this[2] = n}
-    get w() {return this[3]}
-    /**
-     * @param {number} n 
-     */
-    set w(n) {this[3] = n}
 
     /**
      * @returns {Vec4}
      */
     copy() {
-        return new Vec4(this[0], this[1], this[2], this[3]);
+        return new Vec4(this.x, this.y, this.z, this.w);
     }
 }
 
@@ -1615,7 +1603,7 @@ class Mesh3D {
     }
 }
 
-class Mat2 extends Float32Array {
+class Mat2 extends Float64Array {
     constructor() {
         super(4);
     }
@@ -1654,7 +1642,7 @@ class Mat2 extends Float32Array {
     }
 }
 
-class Mat3 extends Float32Array {
+class Mat3 extends Float64Array {
     constructor() {
         super(9);
     }
@@ -1775,7 +1763,7 @@ class Mat3 extends Float32Array {
     }
 }
 
-class Mat4 extends Float32Array {
+class Mat4 extends Float64Array {
     constructor() {
         super(16);
     }

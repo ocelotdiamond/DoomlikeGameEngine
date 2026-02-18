@@ -140,8 +140,8 @@ for (let i = 0; i < tests.length; i++) {
     }
 }
 
-const r = 5;
-const c = 1e+6;
+const r = 50;
+const c = 1e+7;
 
 const start1 = Date.now();
 for (let j = 0; j < c; j++) {

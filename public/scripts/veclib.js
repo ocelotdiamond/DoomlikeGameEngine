@@ -1,12 +1,12 @@
 class Vec2 extends Float32Array {
     /**
-     * @param {number} a 
-     * @param {number} b 
+     * @param {number} x 
+     * @param {number} y 
      */
-    constructor(a, b) {
+    constructor(x, y) {
         super(2)
-        this[0] = a;
-        this[1] = b;
+        this[0] = x;
+        this[1] = y;
     }
 
     /**
@@ -15,6 +15,14 @@ class Vec2 extends Float32Array {
     add(vector) {
         this[0] += vector[0];
         this[1] += vector[1];
+    }
+
+    /**
+     * @param {Vec2} vector 
+     */
+    subtract(vector) {
+        this[0] -= vector[0];
+        this[1] -= vector[1];
     }
 
     /**
@@ -66,8 +74,31 @@ class Vec2 extends Float32Array {
         this[1] *= n;
     }
 
+    normalize() {
+        const invSqrt = 1 / Math.sqrt(this[0] * this[0] + this[1] * this[1]);
+        this[0] *= invSqrt;
+        this[1] *= invSqrt;
+    }
+
+    /**
+     * @returns {Vec2} `Vec2` representing the signs of each component of this vector.
+     */
+    sign() {
+        return new Vec2(Math.sign(this[0]), Math.sign(this[1]));
+    }
+
+    floor() {
+        this[0] = Math.floor(this[0]);
+        this[1] = Math.floor(this[1]);
+    }
+
+    ceil() {
+        this[0] = Math.ceil(this[0]);
+        this[1] = Math.ceil(this[1]);
+    }
+
     get sqLength() {
-        return Math.sqrt(this[0] * this[0] + this[1] * this[1]);
+        return this[0] * this[0] + this[1] * this[1];
     }
 
     get length() {
@@ -99,7 +130,15 @@ class Vec2 extends Float32Array {
      * @returns {number}
      */
     dot(other) {
-        return this.x * other.x + this.y * other.y;
+        return this[0] * other[0] + this[1] * other[1];
+    }
+
+    /**
+     * @param {Vec2} other 
+     * @returns {boolean}
+     */
+    equals(other) {
+        return this[0] === other[0] && this[1] === other[1];
     }
 
     get x() {return this[0]}
@@ -123,15 +162,15 @@ class Vec2 extends Float32Array {
 
 class Vec3 extends Float32Array {
     /**
-     * @param {number} a 
-     * @param {number} b 
-     * @param {number} c 
+     * @param {number} x 
+     * @param {number} y 
+     * @param {number} z 
      */
-    constructor(a, b, c) {
+    constructor(x, y, z) {
         super(3)
-        this[0] = a;
-        this[1] = b;
-        this[2] = c;
+        this[0] = x;
+        this[1] = y;
+        this[2] = z;
     }
 
     /**
@@ -180,6 +219,14 @@ class Vec3 extends Float32Array {
         this[2] *= n;
     }
 
+    /**
+     * @param {Vec3} other 
+     * @returns {boolean}
+     */
+    equals(other) {
+        return this[0] === other[0] && this[1] === other[1] && this[2] === other[2];
+    }
+
     get x() {return this[0]}
     /**
      * @param {number} n 
@@ -206,17 +253,17 @@ class Vec3 extends Float32Array {
 
 class Vec4 extends Float32Array {
     /**
-     * @param {number} a 
-     * @param {number} b 
-     * @param {number} c 
-     * @param {number} d 
+     * @param {number} x 
+     * @param {number} y 
+     * @param {number} z 
+     * @param {number} w 
      */
-    constructor(a, b, c, d) {
+    constructor(x, y, z, w) {
         super(4);
-        this[0] = a;
-        this[1] = b;
-        this[2] = c;
-        this[3] = d;
+        this[0] = x;
+        this[1] = y;
+        this[2] = z;
+        this[3] = w;
     }
 
     /**
@@ -334,6 +381,14 @@ class Vec4 extends Float32Array {
         this[2] = max;
     }
 
+    /**
+     * @param {Vec4} other 
+     * @returns {boolean}
+     */
+    equals(other) {
+        return this[0] === other[0] && this[1] === other[1] && this[2] === other[2] && this[3] === other[3];
+    }
+
     get x() {return this[0]}
     /**
      * @param {number} n 
@@ -400,13 +455,83 @@ class Line2D {
         const determinant = (tx2 - tx1) * (oy2 - oy1) - (ox2 - ox1) * (ty2 - ty1);
 
         if (determinant === 0) {
-            return false;
+            return this.strictContains(other.point1) || this.strictContains(other.point2);
+        }
+
+        const coefficient1 = ((oy2 - oy1) * (ox2 - tx1) + (ox1 - ox2) * (oy2 - ty1)) / determinant;
+        const coefficient2 = ((ty1 - ty2) * (ox2 - tx1) + (tx2 - tx1) * (oy2 - ty1)) / determinant;
+
+        return 0 <= coefficient1 && coefficient1 <= 1 && 0 <= coefficient2 && coefficient2 <= 1;
+    }
+
+    /**
+     * Derived from https://stackoverflow.com/a/24392281
+     * @param {Line2D} other
+     * @returns {boolean} 
+     */
+    strictIntersects(other) {
+        const tx1 = this.point1.x;
+        const ty1 = this.point1.y;
+        const tx2 = this.point2.x;
+        const ty2 = this.point2.y;
+        const ox1 = other.point1.x;
+        const oy1 = other.point1.y;
+        const ox2 = other.point2.x;
+        const oy2 = other.point2.y;
+
+        const determinant = (tx2 - tx1) * (oy2 - oy1) - (ox2 - ox1) * (ty2 - ty1);
+
+        if (determinant === 0) {
+            return this.strictContains(other.point1) || this.strictContains(other.point2);
         }
 
         const coefficient1 = ((oy2 - oy1) * (ox2 - tx1) + (ox1 - ox2) * (oy2 - ty1)) / determinant;
         const coefficient2 = ((ty1 - ty2) * (ox2 - tx1) + (tx2 - tx1) * (oy2 - ty1)) / determinant;
 
         return 0 < coefficient1 && coefficient1 < 1 && 0 < coefficient2 && coefficient2 < 1;
+    }
+
+    /**
+     * Derived from https://stackoverflow.com/a/24392281
+     * @param {Line2D} other
+     * @returns {Vec2|null} 
+     */
+    getIntersection(other) {
+        const tx1 = this.point1.x;
+        const ty1 = this.point1.y;
+        const tx2 = this.point2.x;
+        const ty2 = this.point2.y;
+        const ox1 = other.point1.x;
+        const oy1 = other.point1.y;
+        const ox2 = other.point2.x;
+        const oy2 = other.point2.y;
+
+        const determinant = (tx2 - tx1) * (oy2 - oy1) - (ox2 - ox1) * (ty2 - ty1);
+
+        if (determinant === 0) {
+            if (this.contains(other.point1) || this.contains(other.point2)) {
+                return new Vec2(NaN, NaN);
+            } else {
+                return null;
+            }
+        }
+
+        const coefficient1 = ((oy2 - oy1) * (ox2 - tx1) + (ox1 - ox2) * (oy2 - ty1)) / determinant;
+        const coefficient2 = ((ty1 - ty2) * (ox2 - tx1) + (tx2 - tx1) * (oy2 - ty1)) / determinant;
+
+        if (0 <= coefficient1 && coefficient1 <= 1 && 0 <= coefficient2 && coefficient2 <= 1) {
+            return new Vec2(tx1 + (tx2 - tx1) * coefficient1, ty1 + (ty2 - ty1) * coefficient1);
+        } else {
+            return null;
+        }
+    }
+
+    /**
+     * @param {Line2D} other
+     * @returns {boolean} 
+     */
+    isParallel(other) {
+        return (this.point2.x - this.point1.x) * (other.point2.y - other.point1.y) === (other.point2.x) * (this.point2.y - this.point1.y);
     }
 
     /**
@@ -464,6 +589,150 @@ class Line2D {
             new Triangle3D(p00, p01, p10.copy()),
             new Triangle3D(p10, p01.copy(), p11)
         ]);
+    }
+
+    /**
+     * Takes two lines that may intersect, and returns two lists of lines that cover the same area, but only intersect at their vertexes.
+     * Warning: This function is *not* symmetrical! It will prioritize `this` when defining which lines get divided into what.
+     * @param {Line2D} other 
+     * @returns {[Line2D[], Line2D[]]} [List of segments of the this line, List of segments of other line]
+     */
+    combine(other) {
+        const intersection = this.getIntersection(other);
+
+        if (intersection === null) {
+            return [[this], [other]];
+        }
+
+        // Is colinear
+        if (isNaN(intersection.x)) { // x and y should either both be NaN or not NaN, so doing multiple checks *shouldn't* matter
+            const reference = new Vec2(this.point2.x - this.point1.x, this.point2.y - this.point1.y);
+            const oP1 = new Vec2(other.point1.x - this.point1.x, other.point1.y - this.point1.y);
+            const oP2 = new Vec2(other.point2.x - this.point1.x, other.point2.y - this.point1.y);
+
+            const dotReference = reference.dot(reference);
+            let dotP1 = reference.dot(oP1);
+            let dotP2 = reference.dot(oP2);
+            let swap = false;
+
+            if (dotP1 > dotP2) {
+                swap = true;
+
+                const tempDot = dotP1;
+                dotP1 = dotP2;
+                dotP2 = tempDot;
+                
+                const tempVec = other.point1;
+                other.point1 = other.point2;
+                other.point2 = tempVec;
+            }
+
+            let returnValue = null;
+
+            // Could just run a sorting algorithm on the points, but it seems to be less work to just write it out manually
+
+            if (dotP1 < 0 && dotP2 < dotReference) { // `other` starts before `this` starts, and ends before it ends
+                returnValue = [[new Line2D(this.point1, other.point2.copy()), new Line2D(other.point2, this.point2)], [new Line2D(other.point1, this.point1.copy())]];
+            } else if (dotP1 === 0 && dotP2 < dotReference) { // `other` starts at the same place, but ends before `this`
+                returnValue = [[new Line2D(this.point1, other.point2.copy()), new Line2D(other.point2, this.point2)], []];
+            } else if (dotP1 > 0 && dotP2 < dotReference) { // `other` is within `this`
+                returnValue = [[new Line2D(this.point1, other.point1.copy()), new Line2D(other.point2.copy(), this.point2)], [other]];
+            } else if (dotP1 < 0 && dotP2 === dotReference) { // `other` starts before `this`, but ends at the same place
+                returnValue = [[this], [new Line2D(other.point1, this.point1.copy())]];
+            } else if (dotP1 === 0 && dotP2 === dotReference) { // `other` is equivalent to `this`
+                returnValue = [[this], []];
+            } else if (dotP1 > 0 && dotP2 === dotReference) { // `this` starts before `other`, but ends at the same place
+                returnValue = [[new Line2D(this.point1, other.point1.copy()), new Line2D(other.point1, this.point2)], []];
+            } else if (dotP1 < 0 && dotP2 > dotReference) { // `this` is within `other`
+                returnValue = [[this], [new Line2D(other.point1, this.point1.copy()), new Line2D(this.point2.copy(), other.point2)]];
+            } else if (dotP1 === 0 && dotP2 > dotReference) { // `other` ends after `this`, but starts at the same place
+                returnValue = [[this], [new Line2D(this.point2.copy(), other.point2)]];
+            } else if (dotP1 > 0 && dotP2 > dotReference) { // `this` starts before `other` starts, and ends before it ends
+                returnValue = [[new Line2D(this.point1, other.point1.copy()), new Line2D(other.point1, this.point2.copy())], [new Line2D(this.point2, other.point2)]];
+            } else { // Lines come after each other
+                returnValue = [[this], [other]];
+            }
+
+            if (swap) {
+                const tempVec = other.point1;
+                other.point1 = other.point2;
+                other.point2 = tempVec;
+            }
+
+            return returnValue;
+        } else {
+            if (intersection.equals(this.point1) || intersection.equals(this.point2)) {
+                return [[this], [new Line2D(other.point1, intersection.copy()), new Line2D(intersection, other.point2)]];
+            } else if (intersection.equals(other.point1) || intersection.equals(other.point2)) {
+                return [[new Line2D(this.point1, intersection.copy()), new Line2D(intersection, this.point2)], [other]];
+            } else {
+                return [
+                    [new Line2D(this.point1, intersection.copy()), new Line2D(intersection.copy(), this.point2)],
+                    [new Line2D(other.point1, intersection.copy()), new Line2D(intersection, other.point2)]
+                ];
+            }
+        }
+    }
+
+    /**
+     * Similar to finding a list of pixels a line intersects, this function returns a list of square regions the line intersects.
+     * They may not be in order.
+     * @param {number} gridScale 
+     * @returns {Vec2[]}
+     */
+    getIntersectingRegions(gridScale = 1) {
+        const points = [];
+
+        const x1 = this.point1.x / gridScale;
+        const x2 = this.point2.x / gridScale;
+        const y1 = this.point1.y / gridScale;
+        const y2 = this.point2.y / gridScale;
+
+        const minX = Math.min(x1, x2);
+        const minY = Math.min(y1, y2);
+
+        const fdx = Math.floor(Math.max(x1, x2)) - Math.floor(minX);
+        const fdy = Math.floor(Math.max(y1, y2)) - Math.floor(minY);
+
+        const ixy = (y2 - y1) / (x2 - x1);
+        const iyx = (x2 - x1) / (y2 - y1);
+
+        const added = new Uint8Array((fdx + 1) * (fdy + 1));
+
+        points.push(new Vec2(Math.floor(x1) * gridScale, Math.floor(y1) * gridScale));
+
+        added[(Math.floor(x1) - Math.floor(minX)) + (fdx + 1) * (Math.floor(y1) - Math.floor(minY))] = 9;
+
+        const xOffset = Math.sign(x2 - x1);
+
+        if (xOffset !== 0) {
+            for (let x = Math.floor(x1) + xOffset; x * xOffset <= Math.floor(x2) * xOffset; x += xOffset) {
+                const y = Math.floor((x - Math.floor(x1)) * ixy + y1);
+                points.push(new Vec2(x * gridScale, y * gridScale));
+                added[(x - Math.floor(minX)) + (fdx + 1) * (y - Math.floor(minY))] = 1;
+            }
+        }
+
+        const yOffset = Math.sign(y2 - y1);
+
+        if (yOffset !== 0) {
+            for (let y = Math.floor(y1) + yOffset; y * yOffset <= Math.floor(y2) * yOffset; y += yOffset) {
+                const x = Math.floor((y - Math.floor(y1)) * iyx + x1);
+                if (added[(x - Math.floor(minX)) + (fdx + 1) * (y - Math.floor(minY))] === 0) {
+                    added[(x - Math.floor(minX)) + (fdx + 1) * (y - Math.floor(minY))] = 2;
+                    points.push(new Vec2(x * gridScale, y * gridScale));
+                }
+            }
+        }
+
+        return points;
+    }
+
+    /**
+     * @returns {Vec2}
+     */
+    getDirectionVector() {
+        return new Vec2(this.point2.x - this.point1.x, this.point2.y - this.point1.y);
     }
 
     get sqLength() {
@@ -993,7 +1262,7 @@ class Polygon {
                 let invalid = false;
     
                 for (let i = 0; i < lines.length; i++) {
-                    if (connectingLine.intersects(lines[i])) {
+                    if (connectingLine.strictIntersects(lines[i])) {
                         invalid = true;
                         break;
                     }

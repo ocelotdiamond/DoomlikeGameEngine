@@ -75,6 +75,7 @@ class Mouse {
     static scroll = 0;
 
     static #state = 0;
+    static #lastState = 0;
 
     static #requestLock = false;
     static locked = false;
@@ -111,6 +112,8 @@ class Mouse {
         this.y = event.clientY - bcRect.top;
     }
 
+    lastMouseDownX = this.defaultXPosition;
+    lastMouseDownY = this.defaultYPosition;
     /**
      * @param {MouseEvent} event 
      */
@@ -119,13 +122,21 @@ class Mouse {
             this.element.requestPointerLock();
         }
         this.#state |= 1 << event.button;
+        const bcRect = this.element.getBoundingClientRect();
+        this.lastMouseDownX = event.clientX - bcRect.left;
+        this.lastMouseDownY = event.clientY - bcRect.top;
     }
 
+    lastMouseUpX = this.defaultXPosition;
+    lastMouseUpY = this.defaultYPosition;
     /**
      * @param {MouseEvent} event 
      */
     static #mouseUp(event) {
         this.#state &= ~(1 << event.button);
+        const bcRect = this.element.getBoundingClientRect();
+        this.lastMouseUpX = event.clientX - bcRect.left;
+        this.lastMouseUpY = event.clientY - bcRect.top;
     }
 
     static #unfocus() {
@@ -169,12 +180,24 @@ class Mouse {
     static get primary() {
         return this.#state & this.#PRIMARY_BUTTON_MASK > 0;
     }
+    /**
+     * @returns {boolean} Was the primary button down last update
+     */
+    static get primaryLast() {
+        return this.#lastState & this.#PRIMARY_BUTTON_MASK > 0;
+    }
 
     /**
      * @returns {boolean} Is the secondary button (generally right mouse) down
      */
     static get secondary() {
         return this.#state & this.#SECONDARY_BUTTON_MASK > 0;
+    }
+    /**
+     * @returns {boolean} Was the secondary button down last update
+     */
+    static get secondaryLast() {
+        return this.#lastState & this.#SECONDARY_BUTTON_MASK > 0;
     }
 
     /**
@@ -183,10 +206,17 @@ class Mouse {
     static get auxiliary() {
         return this.#state & this.#AUXILIARY_BUTTON_MASK > 0;
     }
+    /**
+     * @returns {boolean} Was the auxiliary button down last update
+     */
+    static get lastAuxiliary() {
+        return this.#lastState & this.#AUXILIARY_BUTTON_MASK > 0;
+    }
 
     static update() {
         this.dx = 0;
         this.dy = 0;
         this.scroll = 0;
+        this.#lastState = this.#state;
     }
 }

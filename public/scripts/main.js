@@ -53,7 +53,7 @@ async function main(editor) {
 function loop(time, lastTime, player, editor, mainWrapper) {
     requestAnimationFrame(now => {loop(now, time, player, editor, mainWrapper)});
 
-    editor.update();
+    editor.update(time - lastTime);
 
     if (editor.enabled) {
         editor.clear();
@@ -74,8 +74,83 @@ function loop(time, lastTime, player, editor, mainWrapper) {
     Mouse.update();
 }
 
-Canvas.init(document.querySelector('canvas.game'));
-const editor = new Editor(document.querySelector('canvas.ui'));
-Keys.init();
-Mouse.init(Canvas.canvas); // TODO: when editor's done, change this back to Canvas.canvas
-main(editor);
+// Canvas.init(document.querySelector('canvas.game'));
+// const editor = new Editor(document.querySelector('canvas.ui'));
+// Keys.init();
+// Mouse.init(Canvas.canvas);
+// main(editor);
+
+const tests = [
+    new Line2D(new Vec2(5, 0), new Vec2(0, 5)),
+    new Line2D(new Vec2(0, 5), new Vec2(5, 0)),
+    new Line2D(new Vec2(0, 0), new Vec2(5, 5)),
+    new Line2D(new Vec2(5, 5), new Vec2(0, 0)),
+    new Line2D(new Vec2(0, 0), new Vec2(5, 3)),
+    new Line2D(new Vec2(0, 0), new Vec2(3, 5)),
+    new Line2D(new Vec2(0, 0), new Vec2(5, 0)),
+    new Line2D(new Vec2(0, 0), new Vec2(0, 5)),
+    new Line2D(new Vec2(0, 0), new Vec2(0, 0.9999))
+];
+
+const fns = [
+    'getIntersectingRegions'
+]
+
+for (let i = 0; i < tests.length; i++) {
+    console.error(`Rendering line <${tests[i].point1.x}, ${tests[i].point1.y}> -> <${tests[i].point2.x}, ${tests[i].point2.y}>`);
+    for (let j = 0; j < fns.length; j++) {
+        console.warn('Using function: ' + fns[j]);
+        const pts = tests[i][fns[j]]();
+
+        const bRect = new Rect(0, 0, 0, 0);
+        bRect.min.x = Number.POSITIVE_INFINITY;
+        bRect.min.y = Number.POSITIVE_INFINITY;
+        bRect.max.x = Number.NEGATIVE_INFINITY;
+        bRect.max.y = Number.NEGATIVE_INFINITY;
+
+        for (let i = 0; i < pts.length; i++) {
+            bRect.min.x = Math.min(bRect.min.x, pts[i].x);
+            bRect.min.y = Math.min(bRect.min.y, pts[i].y);
+            bRect.max.x = Math.max(bRect.max.x, pts[i].x);
+            bRect.max.y = Math.max(bRect.max.y, pts[i].y);
+        }
+
+        const added = new Array((bRect.w + 1) * (bRect.h + 1));
+
+        for (let i = 0; i < added.length; i++) {
+            added[i] = ' ';
+        }
+
+        for (let i = 0; i < pts.length; i++) {
+            added[(pts[i].x - bRect.min.x) + (bRect.w + 1) * (pts[i].y - bRect.min.y)] = '#';
+        }
+
+        let str = '';
+        for (let i = added.length / (bRect.w + 1) - 1; i >= 0; i--) {
+            str += '|'
+            for (let j = 0; j < (bRect.w + 1); j++) {
+                str += added[i * (bRect.w + 1) + j];
+            }
+            str += '\n';
+        }
+        str += '+' + (new Array(bRect.w + 1)).fill('-').join('');
+        console.log(str);
+
+        console.log('Outputs: [' + pts.join('], [') + ']\n')
+    }
+}
+
+const r = 5;
+const c = 1e+6;
+
+const start1 = Date.now();
+for (let j = 0; j < c; j++) {
+    const line = new Line2D(
+        new Vec2(Math.random() * r, Math.random() * r),
+        new Vec2(Math.random() * r, Math.random() * r)
+    );
+
+    line.getIntersectingRegions();
+}
+console.error('getIntersectingRegions total time: ' + (Date.now() - start1) + 'ms');
+console.error('getIntersectingRegions time per call: ' + (Date.now() - start1) / c +'ms');

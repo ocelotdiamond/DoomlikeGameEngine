@@ -1,3 +1,5 @@
+// This whole file is spaghetti :(
+
 class Editor {
     /**
      * @type {HTMLCanvasElement}
@@ -76,6 +78,36 @@ class Editor {
     ];
 
     /**
+     * @type {number}
+     */
+    pointBorderRadius = 5;
+    pointBorderColor = '#ff0000';
+
+    /**
+     * @type {number}
+     */
+    wallLineWidth = 2;
+    wallLineColor = '#eeeeee';
+
+    /**
+     * @type {EditorLevel}
+     */
+    level;
+
+    /**
+     * @type {number} In world units
+     */
+    gridWidth = 1000;
+    /**
+     * @type {number} In world units
+     */
+    gridHeight = 1000;
+    /**
+     * @type {number} In world units
+     */
+    gridPartitionStep = 5;
+
+    /**
      * @param {HTMLCanvasElement} canvas 
      */
     constructor(canvas = document.querySelector('canvas')) {
@@ -96,6 +128,8 @@ class Editor {
         this.modes.push(new EditorEditMode(this, this.modes.length));
 
         this.pos = new Vec2(-this.gridBorder / this.zoom, -(this.gridBorder + this.taskbarHeight) / this.zoom);
+
+        this.level = new EditorLevel(this.gridWidth, this.gridHeight, this.gridPartitionStep);
     }
 
     onResize() {
@@ -111,7 +145,10 @@ class Editor {
         }
     }
 
-    update() {
+    /**
+     * @param {number} deltaTime 
+     */
+    update(deltaTime) {
         // State check
         if (!Keys.last['`'] && Keys['`']) {
             this.enabled = !this.enabled;
@@ -149,7 +186,7 @@ class Editor {
             }
         }
 
-        this.activeMode.update();
+        this.activeMode.update(deltaTime);
     }
 
     drawInterface() {
@@ -162,10 +199,15 @@ class Editor {
         ctx.fillStyle = this.palette[1];
         ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
-        this.drawGrid(cameraMatrix, 1000, 1000);
+        this.drawGrid(cameraMatrix, this.gridWidth, this.gridHeight);
+
+        this.level.preDraw(this, cameraMatrix);
+
         for (let i = 0; i < this.modes.length; i++) {
-            this.modes[i].drawScreenElements();
+            this.modes[i].drawScreenElements(cameraMatrix);
         }
+
+        this.level.postDraw(this, cameraMatrix);
 
         // Draw taskbar
         const fontSize = this.taskbarHeight - this.taskbarTextPadding;
@@ -212,7 +254,7 @@ class Editor {
     /**
      * @type {number[]}
      */
-    gridSteps = [2, 5, 10];
+    gridSteps = [2.5, 5, 10];
     /**
      * @type {number}
      */
@@ -236,7 +278,7 @@ class Editor {
     /**
      * @type {number} In pixels
      */
-    gridTextSize = 16;
+    gridTextSize = 13;
     /**
      * @type {number} In pixels
      */
@@ -249,6 +291,10 @@ class Editor {
      * @type {number}
      */
     textOutlineWidth = 5;
+    /**
+     * @type {number}
+     */
+    lineDrawEpsilon = 0.0001;
 
     /**
      * @param {Mat3} cameraMatrix 
@@ -274,34 +320,21 @@ class Editor {
         ctx.fillStyle = this.palette[0];
         this.rect(borderRect.copy(), cameraMatrix);
 
-        const normalizedStep = this.minimumScreenGridSize / this.zoom;
-        const power = Math.log(normalizedStep) / Math.log(this.gridMultiplier);
-        const minGridStepOrder = Math.pow(this.gridMultiplier, Math.floor(power));
-
-        let cameraGridStep = minGridStepOrder;
-
-        for (let i = 0; i < this.gridSteps.length; i++) {
-            const gridStep = this.gridSteps[i];
-            if (minGridStepOrder * gridStep > normalizedStep) {
-                cameraGridStep *= gridStep;
-                break;
-            }
-        }
+        const cameraGridStep = this.getGridStep();
 
         const zScale = this.gridLineWidth / this.zoom;
         ctx.fillStyle = this.palette[3];
 
         const minLineX = Math.max(0, Math.floor((worldCameraRect.min.x - this.gridLineWidth) / cameraGridStep) * cameraGridStep);
-        const maxLineX = Math.min(width, Math.floor((worldCameraRect.max.x + this.gridLineWidth) / cameraGridStep) * cameraGridStep);
+        const maxLineX = Math.min(width, Math.floor((worldCameraRect.max.x + this.gridLineWidth) / cameraGridStep) * cameraGridStep) + this.lineDrawEpsilon;
 
         const minLineY = Math.max(0, Math.floor((worldCameraRect.min.y - this.gridLineWidth) / cameraGridStep) * cameraGridStep);
-        const maxLineY = Math.min(height, Math.floor((worldCameraRect.max.y + this.gridLineWidth) / cameraGridStep) * cameraGridStep);
+        const maxLineY = Math.min(height, Math.floor((worldCameraRect.max.y + this.gridLineWidth) / cameraGridStep) * cameraGridStep) + this.lineDrawEpsilon;
 
         const screenBasePos = new Vec2(0, this.taskbarHeight);
         screenBasePos.multiplyM3(worldMatrix);
 
-        ctx.strokeStyle = this.palette[0];
-        ctx.lineWidth = this.textOutlineWidth;
+        let steps = 0;
 
         for (let i = minLineX; i <= maxLineX; i += cameraGridStep) {
             const type = 1 - (Math.round(i / cameraGridStep) % 2);
@@ -313,9 +346,12 @@ class Editor {
                 height
             );
             this.rect(lineRect, cameraMatrix);
+            steps++;
         }
 
-        // ctx.textBaseline = 'middle';
+        if (Keys.h && !Keys.last.h) {
+            alert(steps);
+        }
 
         for (let i = minLineY; i <= maxLineY; i += cameraGridStep) {
             const type = 1 - (Math.round(i / cameraGridStep) % 2);
@@ -331,7 +367,11 @@ class Editor {
 
         ctx.globalAlpha = 1;
 
+        ctx.lineJoin = 'round';
         ctx.textAlign = 'center';
+
+        ctx.strokeStyle = this.palette[0];
+        ctx.lineWidth = this.textOutlineWidth;
 
         for (let i = minLineX; i <= maxLineX; i+= cameraGridStep) {
             const type = Math.round(i / cameraGridStep) % 2;
@@ -357,6 +397,24 @@ class Editor {
         }
 
         ctx.textBaseline = 'alphabetic';
+    }
+
+    getGridStep() {
+        const normalizedStep = this.minimumScreenGridSize / this.zoom;
+        const power = Math.log(normalizedStep) / Math.log(this.gridMultiplier);
+        const minGridStepOrder = Math.pow(this.gridMultiplier, Math.floor(power));
+
+        let cameraGridStep = minGridStepOrder;
+
+        for (let i = 0; i < this.gridSteps.length; i++) {
+            const gridStep = this.gridSteps[i];
+            if (minGridStepOrder * gridStep > normalizedStep) {
+                cameraGridStep *= gridStep;
+                break;
+            }
+        }
+
+        return cameraGridStep;
     }
 
     /**
@@ -388,12 +446,13 @@ class Editor {
     }
 
     /**
+     * @param {Vec2} [vec=new Vec2(Mouse.x, this.canvas.height - Mouse.y)]
      * @returns {Vec2}
      */
-    getWorldMouseVector() {
-        const vec = new Vec2(Mouse.x, this.canvas.height - Mouse.y);
+    getWorldMouseVector(vec = new Vec2(Mouse.x, Mouse.y)) {
+        vec.y = this.canvas.height - vec.y;
         vec.multiplyScalar(1 / this.zoom);
-        vec.add(editor.pos);
+        vec.add(this.pos);
         return vec;
     }
 
@@ -543,7 +602,10 @@ class EditorMode {
         this.active = false;
     }
 
-    update() {}
+    /**
+     * @param {number} deltaTime 
+     */
+    update(deltaTime) {}
 
     /**
      * @param {number} fontSize 
@@ -553,7 +615,10 @@ class EditorMode {
         return [];
     }
 
-    drawScreenElements() {}
+    /**
+     * @param {Mat3} cameraMatrix
+     */
+    drawScreenElements(cameraMatrix) {}
 }
 
 class EditorMoveMode extends EditorMode {
@@ -569,9 +634,14 @@ class EditorMoveMode extends EditorMode {
      */
     constructor(editor, index) {
         super(editor, index, 'z', 'move', '#f7ce67');
+
+        editor.lineDrawEpsilon = 1 / this.maxZoom;
     }
 
-    update() {
+    /**
+     * @param {number} deltaTime
+     */
+    update(deltaTime) {
         const editor = this.editor;
 
         // Zooming
@@ -601,18 +671,19 @@ class EditorMoveMode extends EditorMode {
      * @returns {EditorTaskbarComponent[]}
      */
     getTaskbarComponents(fontSize) {
-        const worldMouseVector = this.editor.getWorldMouseVector();
+        const editor = this.editor;
+        const worldMouseVector = editor.getWorldMouseVector();
         const matrix = Mat3.identity;
 
         let precision = Math.max(worldMouseVector.x, worldMouseVector.y) >= this.maxPreciseDistance ? 0 : 2;
 
         const cursorPosText = ' ' + worldMouseVector.x.toFixed(precision) + ', ' + worldMouseVector.y.toFixed(precision);
-        const cursorPosSize = this.editor.measureText(' -1000.00, -1000.00 ', fontSize, matrix).width;
+        const cursorPosSize = editor.measureText(' -1000.00, -1000.00 ', fontSize, matrix).width;
 
-        const zoomMaxText = ' ' + this.maxZoom / this.editor.defaultZoom * 100 + '% ';
+        const zoomMaxText = ' ' + this.maxZoom / editor.defaultZoom * 100 + '% ';
 
-        const zoomText = (Math.round(this.editor.zoom / this.editor.defaultZoom * 100) + '% ').padStart(zoomMaxText.length, ' ');
-        const zoomSize = this.editor.measureText(zoomMaxText, fontSize, matrix).width;
+        const zoomText = (Math.round(editor.zoom / editor.defaultZoom * 100) + '% ').padStart(zoomMaxText.length, ' ');
+        const zoomSize = editor.measureText(zoomMaxText, fontSize, matrix).width;
 
         return [
             new EditorTaskbarComponent(cursorPosText, cursorPosSize),
@@ -623,6 +694,11 @@ class EditorMoveMode extends EditorMode {
 
 class EditorMakeMode extends EditorMode {
     /**
+     * @type {Vec2|null}
+     */
+    lastPoint = null;
+
+    /**
      * @param {Editor} editor 
      * @param {number} index 
      */
@@ -630,8 +706,78 @@ class EditorMakeMode extends EditorMode {
         super(editor, index, 'x', 'make', '#aaec7b');
     }
 
-    update() {
+    /**
+     * @param {number} deltaTime
+     */
+    update(deltaTime) {
+        const editor = this.editor;
+        const screenRect = new Rect(0, 0, editor.gridWidth, editor.gridHeight);
+        const gridDenomination = editor.getGridStep();
+        const worldMouseVector = editor.getWorldMouseVector(new Vec2(Mouse.lastMouseDownX, Mouse.lastMouseDownY));
+        const snapMouseVector = new Vec2(
+            Math.round(worldMouseVector.x / gridDenomination) * gridDenomination,
+            Math.round(worldMouseVector.y / gridDenomination) * gridDenomination
+        );
 
+        if (Mouse.primary && !Mouse.primaryLast && screenRect.containsPoint(snapMouseVector)) {
+            if (this.lastPoint === null) {
+                this.lastPoint = snapMouseVector;
+            } else {
+                if (this.lastPoint.x !== snapMouseVector.x || this.lastPoint.y !== snapMouseVector.y) {
+                    editor.level.addLine(new Line2D(this.lastPoint, snapMouseVector));
+                }
+                this.lastPoint = null;
+            }
+        }
+    }
+
+    /**
+     * @param {Mat3} cameraMatrix
+     */
+    drawScreenElements(cameraMatrix) {
+        const editor = this.editor;
+        const pointSize = editor.pointBorderRadius / editor.zoom;
+        editor.context.fillStyle = editor.pointBorderColor;
+
+        const screenRect = new Rect(0, 0, editor.gridWidth, editor.gridHeight);
+        const worldMouseVector = editor.getWorldMouseVector();
+        const gridDenomination = editor.getGridStep();
+        const snapMouseVector = new Vec2(
+            Math.round(worldMouseVector.x / gridDenomination) * gridDenomination,
+            Math.round(worldMouseVector.y / gridDenomination) * gridDenomination
+        );
+        
+        if (this.lastPoint !== null) {
+            const ctx = editor.context;
+            ctx.strokeStyle = editor.wallLineColor;
+            ctx.lineWidth = editor.wallLineWidth;
+            const startPoint = this.lastPoint.copy();
+            const endPoint = snapMouseVector.copy();
+            startPoint.multiplyM3(cameraMatrix);
+            endPoint.multiplyM3(cameraMatrix);
+            ctx.beginPath();
+            ctx.moveTo(startPoint.x, startPoint.y);
+            ctx.lineTo(endPoint.x, endPoint.y);
+            ctx.stroke();
+
+            const pointSize = editor.pointBorderRadius / editor.zoom;
+            ctx.fillStyle = editor.pointBorderColor;
+            editor.rect(new Rect(
+                this.lastPoint.x - pointSize,
+                this.lastPoint.y - pointSize,
+                pointSize * 2,
+                pointSize * 2
+            ), cameraMatrix);
+        }
+
+        if (this.active && screenRect.containsPoint(snapMouseVector)) {
+            editor.rect(new Rect(
+                snapMouseVector.x - pointSize,
+                snapMouseVector.y - pointSize,
+                pointSize * 2,
+                pointSize * 2
+            ), cameraMatrix);
+        }
     }
 }
 
@@ -644,9 +790,10 @@ class EditorEditMode extends EditorMode {
         super(editor, index, 'c', 'edit', '#6fbdd1');
     }
 
-    update() {
-
-    }
+    /**
+     * @param {number} deltaTime
+     */
+    update(deltaTime) {}
 }
 
 class EditorTaskbarComponent {
@@ -666,5 +813,172 @@ class EditorTaskbarComponent {
     constructor(text, width) {
         this.text = text;
         this.maxWidth = width;
+    }
+}
+
+class EditorLevel {
+    /**
+     * @type {number}
+     */
+    width;
+    /**
+     * @type {number}
+     */
+    height;
+    /**
+     * @type {number}
+     */
+    partition;
+    
+    /**
+     * @type {EditorPoint[]}
+     */
+    points = [];
+    /**
+     * @type {EditorWall[]}
+     */
+    walls = [];
+    /**
+     * @type {EditorPartition[]}
+     */
+    partitions;
+
+    constructor(width, height, partitionStep) {
+        this.width = width;
+        this.height = height;
+        this.partition = partitionStep;
+
+        const hPartitions = Math.ceil(width / partitionStep);
+        const vPartitions = Math.ceil(height / partitionStep);
+
+        this.partitions = new Array(hPartitions * vPartitions);
+
+        for (let y = 0; y < vPartitions; y++) {
+            for (let x = 0; x < hPartitions; x++) {
+                this.partitions[y * hPartitions + x] = new EditorPartition();
+            }
+        }
+    }
+
+    /**
+     * @param {Line2D} line
+     */
+    addLine(line) {
+        let start = null;
+        let end = null;
+        
+        for (let i = 0; i < this.points.length; i++) {
+            const point = this.points[i];
+            if (point.pos.x === line.point1.x && point.pos.y === line.point1.y) {
+                start = point;
+                break;
+            }
+        }
+
+        for (let i = 0; i < this.points.length; i++) {
+            const point = this.points[i];
+            if (point.pos.x === line.point2.x && point.pos.y === line.point2.y) {
+                end = point;
+                break;
+            }
+        }
+
+        if (start === null) {
+            start = new EditorPoint(line.point1);
+            this.points.push(start);
+        }
+        if (end === null) {
+            end = new EditorPoint(line.point2);
+            this.points.push(end);
+        }
+
+        this.walls.push(new EditorWall(start, end));
+    }
+
+    /**
+     * @param {Editor} editor
+     * @param {Mat4} cameraMatrix
+     */
+    preDraw(editor, cameraMatrix) {
+        const ctx = editor.context;
+        ctx.lineWidth = editor.wallLineWidth;
+        ctx.strokeStyle = editor.wallLineColor;
+        for (let i = 0; i < this.walls.length; i++) {
+            const wall = this.walls[i];
+            const startPoint = wall.start.pos.copy();
+            const endPoint = wall.end.pos.copy();
+            startPoint.multiplyM3(cameraMatrix);
+            endPoint.multiplyM3(cameraMatrix);
+            ctx.beginPath();
+            ctx.moveTo(startPoint.x, startPoint.y);
+            ctx.lineTo(endPoint.x, endPoint.y);
+            ctx.stroke();
+        }
+    }
+
+    /**
+     * @param {Editor} editor
+     * @param {Mat4} cameraMatrix
+     */
+    postDraw(editor, cameraMatrix) {
+        const pointSize = editor.pointBorderRadius / editor.zoom;
+        editor.context.fillStyle = editor.pointBorderColor;
+        for (let i = 0; i < this.points.length; i++) {
+            const vec = this.points[i].pos;
+            editor.rect(new Rect(
+                vec.x - pointSize,
+                vec.y - pointSize,
+                pointSize * 2,
+                pointSize * 2
+            ), cameraMatrix);
+        }
+    }
+}
+
+class EditorPartition {
+    /**
+     * @type {EditorWall}
+     */
+    walls = [];
+}
+
+class EditorPoint {
+    /**
+     * @type {Vec2}
+     */
+    pos;
+    /**
+     * @type {EditorWall[]}
+     */
+    walls = [];
+    
+    /**
+     * @param {Vec2} pos
+     */
+    constructor(pos) {
+        this.pos = pos;
+    }
+}
+
+class EditorWall {
+    /**
+     * @type {EditorPoint}
+     */
+    start;
+    /**
+     * @type {EditorPoint}
+     */
+    end;
+
+    /**
+     * @param {EditorPoint} start
+     * @param {EditorPoint} end
+     */
+    constructor(start, end) {
+        this.start = start;
+        this.end = end;
+
+        start.walls.push(this);
+        end.walls.push(this);
     }
 }

@@ -89,11 +89,13 @@ const tests = [
     new Line2D(new Vec2(0, 0), new Vec2(3, 5)),
     new Line2D(new Vec2(0, 0), new Vec2(5, 0)),
     new Line2D(new Vec2(0, 0), new Vec2(0, 5)),
-    new Line2D(new Vec2(0, 0), new Vec2(0, 0.9999))
+    new Line2D(new Vec2(0, 0), new Vec2(0, 0)),
+    new Line2D(new Vec2(0, 3), new Vec2(3, 0))
 ];
 
 const fns = [
-    'getIntersectingRegions'
+    'getIntersectingRegions',
+    'getPoints'
 ]
 
 for (let i = 0; i < tests.length; i++) {
@@ -115,6 +117,8 @@ for (let i = 0; i < tests.length; i++) {
             bRect.max.y = Math.max(bRect.max.y, pts[i].y);
         }
 
+        console.log('Outputs: [' + pts.map(e => `${e.x}, ${e.y}`).join('], [') + ']\n');
+
         const added = new Array((bRect.w + 1) * (bRect.h + 1));
 
         for (let i = 0; i < added.length; i++) {
@@ -135,13 +139,11 @@ for (let i = 0; i < tests.length; i++) {
         }
         str += '+' + (new Array(bRect.w + 1)).fill('-').join('');
         console.log(str);
-
-        console.log('Outputs: [' + pts.join('], [') + ']\n')
     }
 }
 
-const r = 50;
-const c = 1e+7;
+const r = 10;
+const c = 1e+8;
 
 const start1 = Date.now();
 for (let j = 0; j < c; j++) {
@@ -154,3 +156,15 @@ for (let j = 0; j < c; j++) {
 }
 console.error('getIntersectingRegions total time: ' + (Date.now() - start1) + 'ms');
 console.error('getIntersectingRegions time per call: ' + (Date.now() - start1) / c +'ms');
+
+const start2 = Date.now();
+for (let j = 0; j < c; j++) {
+    const line = new Line2D(
+        new Vec2(Math.random() * r, Math.random() * r),
+        new Vec2(Math.random() * r, Math.random() * r)
+    );
+
+    line.getPoints();
+}
+console.error('getPoints total time: ' + (Date.now() - start2) + 'ms');
+console.error('getPoints time per call: ' + (Date.now() - start2) / c +'ms');

@@ -83,7 +83,7 @@ class Vec2 {
     }
 
     normalize() {
-        const invSqrt = 1 / Math.sqrt(this[0] * this[0] + this[1] * this[1]);
+        const invSqrt = 1 / Math.sqrt(this.x * this.x + this.y * this.y);
         this.x *= invSqrt;
         this.y *= invSqrt;
     }
@@ -664,7 +664,8 @@ class Line2D {
 
     /**
      * Similar to finding a list of pixels a line intersects, this function returns a list of square regions the line intersects.
-     * They may not be in order.
+     * They may not be in order. WARNING: This function has bugs! It may not list regions that are actually passed through. Here
+     * be dragons!
      * @param {number} gridScale 
      * @returns {Vec2[]}
      */
@@ -676,41 +677,106 @@ class Line2D {
         const y1 = this.point1.y / gridScale;
         const y2 = this.point2.y / gridScale;
 
-        const minX = Math.min(x1, x2);
-        const minY = Math.min(y1, y2);
+        const fMinX = Math.floor(Math.min(x1, x2));
+        const fMinY = Math.floor(Math.min(y1, y2));
 
-        const fdx = Math.floor(Math.max(x1, x2)) - Math.floor(minX);
-        const fdy = Math.floor(Math.max(y1, y2)) - Math.floor(minY);
+        const fdx = Math.floor(Math.max(x1, x2)) - fMinX + 1;
+        const fdy = Math.floor(Math.max(y1, y2)) - fMinY + 1;
 
         const ixy = (y2 - y1) / (x2 - x1);
         const iyx = (x2 - x1) / (y2 - y1);
 
-        const added = new Uint8Array((fdx + 1) * (fdy + 1));
+        const added = new Uint8Array(fdx * fdy);
 
         points.push(new Vec2(Math.floor(x1) * gridScale, Math.floor(y1) * gridScale));
-
-        added[(Math.floor(x1) - Math.floor(minX)) + (fdx + 1) * (Math.floor(y1) - Math.floor(minY))] = 9;
+        added[(Math.floor(x1) - fMinX) + fdx * (Math.floor(y1) - fMinY)] = 1;
 
         const xOffset = Math.sign(x2 - x1);
-
         if (xOffset !== 0) {
             for (let x = Math.floor(x1) + xOffset; x * xOffset <= Math.floor(x2) * xOffset; x += xOffset) {
-                const y = Math.floor((x - Math.floor(x1)) * ixy + y1);
+                const y = Math.floor((x - x1) * ixy + y1);
                 points.push(new Vec2(x * gridScale, y * gridScale));
-                added[(x - Math.floor(minX)) + (fdx + 1) * (y - Math.floor(minY))] = 1;
+                added[(x - fMinX) + fdx * (y - fMinY)] = 1;
             }
         }
 
         const yOffset = Math.sign(y2 - y1);
-
         if (yOffset !== 0) {
             for (let y = Math.floor(y1) + yOffset; y * yOffset <= Math.floor(y2) * yOffset; y += yOffset) {
-                const x = Math.floor((y - Math.floor(y1)) * iyx + x1);
-                if (added[(x - Math.floor(minX)) + (fdx + 1) * (y - Math.floor(minY))] === 0) {
-                    added[(x - Math.floor(minX)) + (fdx + 1) * (y - Math.floor(minY))] = 2;
+                const x = Math.floor((y - y1) * iyx + x1);
+                if (added[(x - fMinX) + fdx * (y - fMinY)] === 0) {
+                    added[(x - fMinX) + fdx * (y - fMinY)] = 2;
                     points.push(new Vec2(x * gridScale, y * gridScale));
                 }
             }
+        }
+
+        return points;
+    }
+
+    /**
+     * Taken from https://aaaa.sh/creatures/dda-algorithm-interactive/
+     * @returns {Vec2[]}
+     */
+    getPoints() {
+        const points = [];
+
+        let rd = this.getDirectionVector();
+        rd.normalize();
+
+        if (isNaN(rd.x)) {
+            const vec = this.point1.copy();
+            vec.floor();
+            return [vec];
+        }
+
+        let step = rd.sign();
+
+        let mapCheck = this.point1.copy();
+        mapCheck.floor();
+
+        let rayUnitStepSize = new Vec2(
+            Math.sqrt(1 + (rd.y * rd.y) / (rd.x * rd.x)), 
+            Math.sqrt(1 + (rd.x * rd.x) / (rd.y * rd.y)),
+        )
+
+        let rayLength = new Vec2(0, 0);
+
+        let roFract = this.point1.copy();
+        roFract.subtract(mapCheck);
+        if (rd.x < 0) {
+            rayLength.x = roFract.x * rayUnitStepSize.x
+        } else {
+            rayLength.x = (1 - roFract.x) * rayUnitStepSize.x
+        }
+
+        if (rd.y < 0) {
+            rayLength.y = roFract.y * rayUnitStepSize.y
+        } else {
+            rayLength.y = (1 - roFract.y) * rayUnitStepSize.y
+        }
+
+        points.push(mapCheck.copy())
+
+        const len = this.length;
+
+        while (Math.min(rayLength.x, rayLength.y) <= len) {
+            if (rayLength.x > rayLength.y) {
+                mapCheck.y += step.y
+                rayLength.y += rayUnitStepSize.y
+            } else {
+                mapCheck.x += step.x
+                rayLength.x += rayUnitStepSize.x
+            }
+
+            points.push(mapCheck.copy())
+        }
+
+        const end = this.point2.copy();
+        end.floor();
+
+        if (!points[points.length - 1].equals(end)) {
+            points.push(end);
         }
 
         return points;

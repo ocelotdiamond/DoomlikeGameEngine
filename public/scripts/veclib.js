@@ -317,7 +317,7 @@ class Vec4 {
      * in the range 0 - 1
      */
     toRGB() {
-        const i = Math.floor(this[0] * 6);
+        const i = Math.floor(this.x * 6);
         const f = this.x * 6 - i;
         const p = this.z * (1 - this.y);
         const q = this.z * (1 - f * this.y);
@@ -375,13 +375,13 @@ class Vec4 {
         } else {
             switch (max) {
                 case this.x:
-                    this[0] = ((this.y - this.z) / d + (this.y < this.z ? 6 : 0)) / 6;
+                    this.x = ((this.y - this.z) / d + (this.y < this.z ? 6 : 0)) / 6;
                     break;
                 case this.y:
-                    this[0] = ((this.z - this.x) / d + 2) / 6;
+                    this.x = ((this.z - this.x) / d + 2) / 6;
                     break;
                 case this.z:
-                    this[0] = ((this.x - this.y) / d + 4) / 6;
+                    this.x = ((this.x - this.y) / d + 4) / 6;
                     break;
             }
         }
@@ -497,7 +497,7 @@ class Line2D {
         const determinant = (tx2 - tx1) * (oy2 - oy1) - (ox2 - ox1) * (ty2 - ty1);
 
         if (determinant === 0) {
-            if (this.contains(other.point1) || this.contains(other.point2)) {
+            if (this.contains(other.point1) || this.contains(other.point2) || other.contains(this.point1) || other.contains(this.point2)) {
                 return new Vec2(NaN, NaN);
             } else {
                 return null;
@@ -536,10 +536,10 @@ class Line2D {
         const dx2 = this.point2.x - vec.x;
         const dy2 = this.point2.y - vec.y;
 
-        const sqSegmentLength = dx * dx + dy * dy;
-        const sqDistance = dx1 * dx1 + dx2 * dx2;
+        const dotToVec = dx1 * dx + dy1 * dy;
+        const referenceDot = dx * dx + dy * dy;
 
-        return dy1 * dx2 === dx1 * dy2 && sqDistance <= sqSegmentLength;
+        return dy1 * dx2 === dx1 * dy2 && dotToVec <= referenceDot && dotToVec >= 0;
     }
 
     /**
@@ -556,10 +556,10 @@ class Line2D {
         const dx2 = this.point2.x - vec.x;
         const dy2 = this.point2.y - vec.y;
 
-        const sqSegmentLength = dx * dx + dy * dy;
-        const sqDistance = dx1 * dx1 + dx2 * dx2;
+        const dotToVec = dx1 * dx + dy1 * dy;
+        const referenceDot = dx * dx + dy * dy;
 
-        return dy1 * dx2 === dx1 * dy2 && sqDistance < sqSegmentLength && sqDistance > 0;
+        return dy1 * dx2 === dx1 * dy2 && dotToVec < referenceDot && dotToVec > 0;
     }
 
     /**
@@ -619,7 +619,9 @@ class Line2D {
 
             // Could just run a sorting algorithm on the points, but it seems to be less work to just write it out manually
 
-            if (dotP1 < 0 && dotP2 < dotReference) { // `other` starts before `this` starts, and ends before it ends
+            if (dotP2 <= 0 || dotP1 >= dotReference) { // No intersection
+                returnValue = [[this], [other]]
+            } else if (dotP1 < 0 && dotP2 < dotReference) { // `other` starts before `this` starts, and ends before it ends
                 returnValue = [[new Line2D(this.point1, other.point2.copy()), new Line2D(other.point2, this.point2)], [new Line2D(other.point1, this.point1.copy())]];
             } else if (dotP1 === 0 && dotP2 < dotReference) { // `other` starts at the same place, but ends before `this`
                 returnValue = [[new Line2D(this.point1, other.point2.copy()), new Line2D(other.point2, this.point2)], []];
@@ -650,6 +652,9 @@ class Line2D {
             return returnValue;
         } else {
             if (intersection.equals(this.point1) || intersection.equals(this.point2)) {
+                if (intersection.equals(other.point1) || intersection.equals(other.point2)) {
+                    return [[this], [other]];
+                }
                 return [[this], [new Line2D(other.point1, intersection.copy()), new Line2D(intersection, other.point2)]];
             } else if (intersection.equals(other.point1) || intersection.equals(other.point2)) {
                 return [[new Line2D(this.point1, intersection.copy()), new Line2D(intersection, this.point2)], [other]];
@@ -684,7 +689,7 @@ class Line2D {
     }
 
     /**
-     * Taken from https://aaaa.sh/creatures/dda-algorithm-interactive/
+     * Mostly taken from https://aaaa.sh/creatures/dda-algorithm-interactive/
      * @returns {Vec2[]}
      */
     getIntersectingPoints() {

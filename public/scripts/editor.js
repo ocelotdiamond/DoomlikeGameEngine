@@ -828,12 +828,8 @@ class EditorLevel {
     /**
      * @type {number}
      */
-    partition;
-    
-    /**
-     * @type {EditorPoint[]}
-     */
-    points = [];
+    partitionStep;
+
     /**
      * @type {EditorWall[]}
      */
@@ -846,7 +842,7 @@ class EditorLevel {
     constructor(width, height, partitionStep) {
         this.width = width;
         this.height = height;
-        this.partition = partitionStep;
+        this.partitionStep = partitionStep;
 
         const hPartitions = Math.ceil(width / partitionStep);
         const vPartitions = Math.ceil(height / partitionStep);
@@ -864,35 +860,159 @@ class EditorLevel {
      * @param {Line2D} line
      */
     addLine(line) {
-        let start = null;
-        let end = null;
-        
-        for (let i = 0; i < this.points.length; i++) {
-            const point = this.points[i];
-            if (point.pos.x === line.point1.x && point.pos.y === line.point1.y) {
-                start = point;
-                break;
+        const hPartitions = Math.ceil(this.width / this.partitionStep);
+        const newLines = [];
+        const newLineData = [];
+        const lineQueue = [line];
+
+        while (lineQueue.length > 0) {
+            const testedLine = lineQueue.pop();
+            const regions = testedLine.getIntersectingRegions(this.partitionStep);
+
+            let hit = false;
+
+            for (let i = 0; i < regions.length; i++) {
+                const region = regions[i];
+                const testWalls = this.partitions[region.y * hPartitions + region.x].walls;
+
+                for (let j = 0; j < testWalls.length; j++) {
+                    const testingWall = testWalls[j];
+                    const testResults = testingWall.line.combine(testedLine);
+
+                    if (testResults[0].length !== 1 || testResults[1].length !== 1) { // If there is an intersection
+                        lineQueue.push(...testResults[1]);
+
+                        if (testResults[0].length > 1) {
+                            newLines.push(...testResults[0]);
+                            for (let k = 0; k < testResults[0].length; k++) {
+                                newLineData.push(testingWall.data.copy());
+                            }
+
+                            this.removeWall(testingWall);
+                        }
+
+                        hit = true;
+                        break;
+                    }
+                }
+
+                if (hit) {
+                    break;
+                }
+            }
+
+            if (!hit) {
+                newLines.push(testedLine);
+                newLineData.push(new EditorWallData());
             }
         }
 
-        for (let i = 0; i < this.points.length; i++) {
-            const point = this.points[i];
-            if (point.pos.x === line.point2.x && point.pos.y === line.point2.y) {
-                end = point;
-                break;
+        for (let i = 0; i < newLines.length; i++) {
+            this.forceAddLine(newLines[i], newLineData[i]);
+        }
+
+        // console.log("Wall count: ", this.walls.length);
+    }
+
+    /**
+     * @param {Line2D} line
+     * @param {EditorWallData} wallData 
+     */
+    forceAddLine(line, wallData) {
+        const startPartition = this.getPartition(line.point1.x, line.point1.y);
+        const endPartition = this.getPartition(line.point2.x, line.point2.y);
+
+        if (startPartition === null || endPartition === null) {
+            return;
+        }
+
+        let start = null;
+        let end = null;
+
+        for (let i = 0; i < startPartition.walls.length; i++) {
+            const testWall = startPartition.walls[i];
+
+            if (testWall.start.pos.equals(line.point1)) {
+                start = testWall.start;
+            } else if (testWall.end.pos.equals(line.point1)) {
+                start = testWall.end;
             }
         }
 
         if (start === null) {
             start = new EditorPoint(line.point1);
-            this.points.push(start);
-        }
-        if (end === null) {
-            end = new EditorPoint(line.point2);
-            this.points.push(end);
         }
 
-        this.walls.push(new EditorWall(start, end));
+        for (let i = 0; i < endPartition.walls.length; i++) {
+            const testWall = endPartition.walls[i];
+
+            if (testWall.start.pos.equals(line.point2)) {
+                end = testWall.start;
+            } else if (testWall.end.pos.equals(line.point2)) {
+                end = testWall.end;
+            }
+        }
+
+        if (end === null) {
+            end = new EditorPoint(line.point2);
+        }
+
+        const wall = new EditorWall(start, end, wallData, this.walls.length);
+        const regions = line.getIntersectingRegions(this.partitionStep);
+
+        const hPartitions = Math.ceil(this.width / this.partitionStep);
+
+        for (let i = 0; i < regions.length; i++) {
+            const region = regions[i];
+            this.partitions[region.y * hPartitions + region.x].walls.push(wall);
+        }
+
+        this.walls.push(wall);
+    }
+
+    /**
+     * @param {EditorWall} wall Must be the same wall object
+     */
+    removeWall(wall) {
+        const regions = wall.line.getIntersectingRegions(this.partitionStep);
+
+        const hPartitions = Math.ceil(this.width / this.partitionStep);
+
+        for (let i = 0; i < regions.length; i++) {
+            const region = regions[i];
+            const partition = this.partitions[region.y * hPartitions + region.x];
+
+            for (let j = 0; j < partition.walls.length; j++) {
+                if (partition.walls[j] === wall) {
+                    partition.walls.splice(j, 1);
+                    break;
+                }
+            }
+        }
+
+        for (let i = 0; i < wall.start.walls.length; i++) {
+            if (wall.start.walls[i] === wall) {
+                wall.start.walls.splice(i, 1);
+                break;
+            }
+        }
+
+        for (let i = 0; i < wall.end.walls.length; i++) {
+            if (wall.end.walls[i] === wall) {
+                wall.end.walls.splice(i, 1);
+                break;
+            }
+        }
+
+        // Exchange it with the last element and delete it
+        // There is no large loop, so it should hopefully be faster for larger levels
+        // TODO: Test this
+        const swap = this.walls.pop();
+        if (swap.index === wall.index) {
+            return
+        }
+        swap.index = wall.index;
+        this.walls[wall.index] = swap;
     }
 
     /**
@@ -923,21 +1043,49 @@ class EditorLevel {
     postDraw(editor, cameraMatrix) {
         const pointSize = editor.pointBorderRadius / editor.zoom;
         editor.context.fillStyle = editor.pointBorderColor;
-        for (let i = 0; i < this.points.length; i++) {
-            const vec = this.points[i].pos;
+        for (let i = 0; i < this.walls.length; i++) {
+            const start = this.walls[i].start.pos;
             editor.rect(new Rect(
-                vec.x - pointSize,
-                vec.y - pointSize,
+                start.x - pointSize,
+                start.y - pointSize,
+                pointSize * 2,
+                pointSize * 2
+            ), cameraMatrix);
+            const end = this.walls[i].end.pos;
+            editor.rect(new Rect(
+                end.x - pointSize,
+                end.y - pointSize,
                 pointSize * 2,
                 pointSize * 2
             ), cameraMatrix);
         }
     }
+
+    /**
+     * @param {number} x 
+     * @param {number} y 
+     * @returns {EditorPartition|null}
+     */
+    getPartition(x, y) {
+        const iPartitionStep = 1 / this.partitionStep;
+
+        x = Math.floor(x * iPartitionStep);
+        y = Math.floor(y * iPartitionStep);
+
+        const hPartitions = Math.ceil(this.width * iPartitionStep);
+        const vPartitions = Math.ceil(this.height * iPartitionStep);
+
+        if (x < 0 || y < 0 || x >= hPartitions || y >= vPartitions) {
+            return null;
+        }
+
+        return this.partitions[y * hPartitions + x];
+    }
 }
 
 class EditorPartition {
     /**
-     * @type {EditorWall}
+     * @type {EditorWall[]}
      */
     walls = [];
 }
@@ -969,16 +1117,42 @@ class EditorWall {
      * @type {EditorPoint}
      */
     end;
+    /**
+     * @type {EditorWallData}
+     */
+    data;
+    /**
+     * @type {number}
+     */
+    index;
 
     /**
      * @param {EditorPoint} start
      * @param {EditorPoint} end
+     * @param {EditorWallData} data
+     * @param {number} index 
      */
-    constructor(start, end) {
+    constructor(start, end, data, index) {
         this.start = start;
         this.end = end;
 
+        this.data = data;
+
+        this.index = index;
+
         start.walls.push(this);
         end.walls.push(this);
+    }
+
+    get line() {
+        return new Line2D(this.start.pos, this.end.pos);
+    }
+}
+
+class EditorWallData {
+    // Nothing here yet...
+
+    copy() {
+        return new EditorWallData();
     }
 }

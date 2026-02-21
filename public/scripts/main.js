@@ -24,13 +24,13 @@ async function main(editor) {
             const h = j / sectorLength;
             const vec = new Vec4(h, 1, 1, 1);
             vec.toRGB();
-            colorBuffer.push(vec[0], vec[1], vec[2], vec[3]);
-            colorBuffer.push(vec[0], vec[1], vec[2], vec[3]);
-            colorBuffer.push(vec[0], vec[1], vec[2], vec[3]);
+            colorBuffer.push(vec.x, vec.y, vec.z, vec.w);
+            colorBuffer.push(vec.x, vec.y, vec.z, vec.w);
+            colorBuffer.push(vec.x, vec.y, vec.z, vec.w);
         }
     }
 
-    Mouse.lock();
+    // Mouse.lock(); // Editor switch
 
     posBuffer.updateData();
     colorBuffer.updateData();
@@ -74,93 +74,10 @@ function loop(time, lastTime, player, editor, mainWrapper) {
     Mouse.update();
 }
 
-// Canvas.init(document.querySelector('canvas.game'));
-// const editor = new Editor(document.querySelector('canvas.ui'));
-// Keys.init();
-// Mouse.init(Canvas.canvas);
-// main(editor);
-
-const tests = [
-    new Line2D(new Vec2(5, 0), new Vec2(0, 5)),
-    new Line2D(new Vec2(0, 5), new Vec2(5, 0)),
-    new Line2D(new Vec2(0, 0), new Vec2(5, 5)),
-    new Line2D(new Vec2(5, 5), new Vec2(0, 0)),
-    new Line2D(new Vec2(0, 0), new Vec2(5, 3)),
-    new Line2D(new Vec2(0, 0), new Vec2(3, 5)),
-    new Line2D(new Vec2(0, 0), new Vec2(5, 0)),
-    new Line2D(new Vec2(0, 0), new Vec2(0, 5)),
-    new Line2D(new Vec2(0, 0), new Vec2(0, 0)),
-    new Line2D(new Vec2(0, 3), new Vec2(3, 0)),
-    new Line2D(new Vec2(0, 0), new Vec2(0, 0.9)),
-    new Line2D(new Vec2(9.23, 4.1), new Vec2(3.84, -0.2)),
-    new Line2D(new Vec2(-2.05, 3.98), new Vec2(14.46, 21.33)),
-    new Line2D(new Vec2(6.6, 4.91), new Vec2(2.3, -12.32)),
-    new Line2D(new Vec2(-9.23, -4.1), new Vec2(6.84, -12.2)),
-];
-
-const fns = [
-    'getIntersectingPoints'
-]
-
-for (let i = 0; i < tests.length; i++) {
-    console.error(`Rendering line (${tests[i].point1.x}, ${tests[i].point1.y}), (${tests[i].point2.x}, ${tests[i].point2.y})`);
-    for (let j = 0; j < fns.length; j++) {
-        console.warn('Using function: ' + fns[j]);
-        const pts = tests[i][fns[j]]();
-
-        const bRect = new Rect(0, 0, 0, 0);
-        bRect.min.x = Number.POSITIVE_INFINITY;
-        bRect.min.y = Number.POSITIVE_INFINITY;
-        bRect.max.x = Number.NEGATIVE_INFINITY;
-        bRect.max.y = Number.NEGATIVE_INFINITY;
-
-        for (let i = 0; i < pts.length; i++) {
-            bRect.min.x = Math.min(bRect.min.x, pts[i].x);
-            bRect.min.y = Math.min(bRect.min.y, pts[i].y);
-            bRect.max.x = Math.max(bRect.max.x, pts[i].x);
-            bRect.max.y = Math.max(bRect.max.y, pts[i].y);
-        }
-
-        console.log('Outputs: (' + pts.map(e => `${e.x}, ${e.y}`).join('), (') + ')');
-
-        const added = new Array((bRect.w + 1) * (bRect.h + 1));
-
-        for (let i = 0; i < added.length; i++) {
-            added[i] = ' ';
-        }
-
-        for (let i = 0; i < pts.length; i++) {
-            added[(pts[i].x - bRect.min.x) + (bRect.w + 1) * (pts[i].y - bRect.min.y)] = '#';
-        }
-
-        let str = '';
-        for (let i = added.length / (bRect.w + 1) - 1; i >= 0; i--) {
-            str += '|'
-            for (let j = 0; j < (bRect.w + 1); j++) {
-                str += added[i * (bRect.w + 1) + j];
-            }
-            str += '\n';
-        }
-        str += '+' + (new Array(bRect.w + 1)).fill('-').join('');
-        console.log(str);
-    }
-}
-
-const r = 10;
-const c = 1e+7;
-
-const lines = [];
-
-for (let i = 0; i < c; i++) {
-    lines.push(new Line2D(
-        new Vec2(Math.floor(Math.random() * r), Math.floor(Math.random() * r)),
-        new Vec2(Math.floor(Math.random() * r), Math.floor(Math.random() * r))
-    ));
-}
-
-const start2 = Date.now();
-for (let j = 0; j < c; j++) {
-    lines[j].getIntersectingPoints();
-}
-console.error('getIntersectingPoints total time: ' + (Date.now() - start2) + 'ms');
-console.error('getIntersectingPoints time per call: ' + (Date.now() - start2) / c +'ms');
+Canvas.init(document.querySelector('canvas.game'));
+const editor = new Editor(document.querySelector('canvas.ui'));
+editor.enabled = true;
+Keys.init();
+Mouse.init(editor.canvas); // Editor switch
+main(editor);
+editor.activeMode.enable(); // Editor switch

@@ -1,3 +1,14 @@
+class MathUtils {
+    /**
+     * @param {number} x 
+     * @param {number} base 
+     * @returns {number} The modulus of x taken to the specified base
+     */
+    static mod(x, base) {
+        return (x % base + base) % base;
+    }
+}
+
 class Vec2 {
     /**
      * @type {number}
@@ -1040,7 +1051,7 @@ class Rect {
      * @param {number} h
      */
     constructor(x, y, w, h) {
-        this.min = new Vec2(x, y);
+        this.min = new Vec2(x - Math.max(0, -w), y - Math.max(0, -h));
         this.max = new Vec2(x + Math.max(0, w), y + Math.max(0, h));
     }
 
@@ -1113,6 +1124,14 @@ class Rect {
     }
 
     /**
+     * @param {number} n
+     */
+    multiplyScalar(n) {
+        this.min.multiplyScalar(n);
+        this.max.multiplyScalar(n);
+    }
+
+    /**
      * Ensures the rect has a positive width and height
      */
     abs() {
@@ -1125,6 +1144,31 @@ class Rect {
         this.min.y = minY;
         this.max.x = maxX;
         this.max.y = maxY;
+    }
+
+    /**
+     * Extends the rect bounding box to cover `point`
+     * @param {Vec2} point 
+     */
+    include(point) {
+        this.min.x = Math.min(this.min.x, point.x);
+        this.max.x = Math.max(this.max.x, point.x);
+        this.min.y = Math.min(this.min.y, point.y);
+        this.max.y = Math.max(this.max.y, point.y);
+    }
+
+    /**
+     * @param {Vec2[]} points 
+     * @returns {Rect}
+     */
+    static constructBoundingBox(points) {
+        const rect = new Rect(Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, 0, 0);
+        rect.max.x = Number.NEGATIVE_INFINITY;
+        rect.max.y = Number.NEGATIVE_INFINITY;
+        for (let i = 0; i < points.length; i++) {
+            rect.include(points[i]);
+        }
+        return rect;
     }
 
     /**
@@ -1327,7 +1371,7 @@ class Polygon {
 
         if (validLineNotFound) {return}
 
-        // TODO: I'm fairly sure that is not a good enough check, but more testing is needed
+        // This check might not be good enough
         if (Math.sign(this.winding) === Math.sign(other.winding)) {
             other.invert();
         }
@@ -1349,6 +1393,93 @@ class Polygon {
             otherValidNodeB,
             ...other.nodes
         );
+    }
+
+    /**
+     * @param {Vec2} p 
+     * @returns {boolean}
+     */
+    containsPoint(p) {
+        let output = false;
+
+        for (let i = 0; i < this.nodes.length; i++) {
+            const a = this.nodes[i].pos;
+            const b = current.next.pos;
+            if ((a.y < p.y && b.y >= p.y || b.y < p.y && a.y >= p.y) && (p.x >= a.x || p.x >= b.x) && (p.y - a.y) / (b.y - a.y) * (b.x - a.x) + a.x < p.x) {
+                output = !output;
+            }
+        }
+
+        return output;
+    }
+
+    /**
+     * This method is horribly optimized, but unless something changes, it doesn't need to be improved.
+     * @param {number} gridScale 
+     * @returns {Vec2[]} Not sorted
+     */
+    getIntersectingRegions(gridScale = 1) {
+        const lines = this.getLines();
+        const points = [];
+        for (let i = 0; i < lines.length; i++) {
+            points.push(...lines[i].getIntersectingRegions(gridScale));
+        }
+
+        const boundingBox = Rect.constructBoundingBox(points);
+
+        // The +1/-1 is to ignore the outer edge, as it is irrelevant for filling the shape in.
+        boundingBox.min.x++;
+        boundingBox.min.y++;
+        boundingBox.max.x--;
+        boundingBox.max.y--;
+
+        const marked = new Uint8Array(Math.max(boundingBox.area, 0));
+        const regions = [];
+
+        for (let i = 0; i < points.length; i++) {
+            const point = points[i];
+            if (boundingBox.containsPoint(point)) {
+                marked[(point.x - boundingBox.min.x) + (point.y - boundingBox.min.y) * boundingBox.w] = 1;
+            } else {
+                regions.push(point);
+            }
+        }
+
+        for (let y = 0; y < boundingBox.h; y++) {
+            const yOffset = y + boundingBox.min.y;
+            let state = -1; // -1 -> edge, 0 -> outside, 1 = inside
+            for (let x = 0; x < boundingBox.w; x++) {
+                const xOffset = x + boundingBox.min.x;
+                const index = x + y * boundingBox.w;
+                if (marked[index] === 1) {
+                    state = -1;
+                    regions.push(new Vec2(xOffset, yOffset));
+                } else {
+                    if (state === -1) {
+                        state = this.containsPoint(new Vec2(xOffset * gridScale, yOffset * gridScale)) ? 1 : 0;
+                    }
+                    if (state === 1) {
+                        regions.push(new Vec2(xOffset, yOffset));
+                        marked[index] = 1;
+                    }
+                }
+            }
+        }
+
+        return marked;
+    }
+
+    /**
+     * @returns {Rect}
+     */
+    getBoundingBox() {
+        const rect = new Rect(Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, 0, 0);
+        rect.max.x = Number.NEGATIVE_INFINITY;
+        rect.max.y = Number.NEGATIVE_INFINITY;
+        for (let i = 0; i < this.nodes.length; i++) {
+            rect.include(this.nodes[i].pos);
+        }
+        return rect;
     }
 
     /**

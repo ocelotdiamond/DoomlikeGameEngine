@@ -838,6 +838,18 @@ class EditorLevel {
      * @type {EditorPartition[]}
      */
     partitions;
+    /**
+     * @type {EditorSector[]}
+     */
+    sectors = [];
+    /**
+     * @type {Mesh3D}
+     */
+    cachedMesh = null;
+    /**
+     * @type {EditorWall[]}
+     */
+    modifiedWallQueue = [];
 
     constructor(width, height, partitionStep) {
         this.width = width;
@@ -854,6 +866,34 @@ class EditorLevel {
                 this.partitions[y * hPartitions + x] = new EditorPartition();
             }
         }
+    }
+
+    get mesh() {
+        return this.cachedMesh ?? this.getMesh();
+    }
+
+    /**
+     * @returns {Mesh3D}
+     */
+    getMesh() {
+        const mesh = new Mesh3D([]);
+
+        for (let i = 0; i < this.sectors.length; i++) {
+            mesh.combine(this.sectors[i].mesh);
+        }
+
+        this.cachedMesh = mesh;
+
+        return mesh;
+    }
+
+    /**
+     * @param {Sector} sector 
+     * @returns {number} Index of new sector
+     */
+    appendSector(sector) {
+        this.cachedMesh = null;
+        return this.sectors.push(sector) - 1;
     }
 
     /**
@@ -885,10 +925,11 @@ class EditorLevel {
                         if (testResults[0].length > 1) {
                             newLines.push(...testResults[0]);
                             for (let k = 0; k < testResults[0].length; k++) {
-                                newLineData.push(testingWall.data.copy());
+                                newLineData.push(testingWall.leftData.copy());
+                                newLineData.push(testingWall.rightData.copy());
                             }
 
-                            this.removeWall(testingWall);
+                            this.forceRemoveWall(testingWall);
                         }
 
                         hit = true;
@@ -904,21 +945,21 @@ class EditorLevel {
             if (!hit) {
                 newLines.push(testedLine);
                 newLineData.push(new EditorWallData());
+                newLineData.push(new EditorWallData());
             }
         }
 
         for (let i = 0; i < newLines.length; i++) {
-            this.forceAddLine(newLines[i], newLineData[i]);
+            this.forceAddLine(newLines[i], newLineData[i * 2], newLineData[i * 2 + 1]);
         }
-
-        // console.log("Wall count: ", this.walls.length);
     }
 
     /**
      * @param {Line2D} line
-     * @param {EditorWallData} wallData 
+     * @param {EditorWallData} forwardWallData 
+     * @param {EditorWallData} backwardWallData 
      */
-    forceAddLine(line, wallData) {
+    forceAddLine(line, forwardWallData, backwardWallData) {
         const startPartition = this.getPartition(line.point1.x, line.point1.y);
         const endPartition = this.getPartition(line.point2.x, line.point2.y);
 
@@ -957,7 +998,7 @@ class EditorLevel {
             end = new EditorPoint(line.point2);
         }
 
-        const wall = new EditorWall(start, end, wallData, this.walls.length);
+        const wall = new EditorWall(start, end, forwardWallData, backwardWallData, this.walls.length);
         const regions = line.getIntersectingRegions(this.partitionStep);
 
         const hPartitions = Math.ceil(this.width / this.partitionStep);
@@ -974,6 +1015,15 @@ class EditorLevel {
      * @param {EditorWall} wall Must be the same wall object
      */
     removeWall(wall) {
+        this.modifiedSectorQueue.push(wall.leftSector);
+        this.modifiedSectorQueue.push(wall.rightSector);
+        this.forceRemoveWall(wall);
+    }
+
+    /**
+     * @param {EditorWall} wall Must be the same wall object
+     */
+    forceRemoveWall(wall) {
         const regions = wall.line.getIntersectingRegions(this.partitionStep);
 
         const hPartitions = Math.ceil(this.width / this.partitionStep);
@@ -1006,7 +1056,6 @@ class EditorLevel {
 
         // Exchange it with the last element and delete it
         // There is no large loop, so it should hopefully be faster for larger levels
-        // TODO: Test this
         const swap = this.walls.pop();
         if (swap.index === wall.index) {
             return
@@ -1083,6 +1132,59 @@ class EditorLevel {
     }
 }
 
+class EditorSector {
+    /**
+     * @type {number}
+     */
+    floorHeight;
+    /**
+     * @type {number}
+     */
+    ceilingHeight;
+    /**
+     * @type {EditorWall[]}
+     */
+    walls;
+    /**
+     * @type {Polygon}
+     */
+    floor;
+    /**
+     * @type {boolean}
+     */
+    markedForDeletion = false;
+    /**
+     * @type {Mesh3D|null}
+     */
+    cachedMesh = null;
+
+    /**
+     * @param {number} floorHeight 
+     * @param {number} ceilingHeight 
+     * @param {EditorWall[]} wallGeometry 
+     * @param {Polygon} floorGeometry 
+     */
+    constructor(floorHeight, ceilingHeight, wallGeometry, floorGeometry) {
+        this.floorHeight = floorHeight;
+        this.ceilingHeight = ceilingHeight;
+        this.walls = wallGeometry;
+        this.floorGeometry = floorGeometry;
+    }
+
+    get mesh() {
+        return this.cachedMesh ?? this.getMesh();
+    }
+
+    /**
+     * @returns {Mesh3D}
+     */
+    getMesh() {
+        const mesh = new Mesh3D([]);
+
+        return mesh;
+    }
+}
+
 class EditorPartition {
     /**
      * @type {EditorWall[]}
@@ -1118,9 +1220,21 @@ class EditorWall {
      */
     end;
     /**
-     * @type {EditorWallData}
+     * @type {EditorWallData} Data for the counterclockwise facing side
      */
-    data;
+    leftData;
+    /**
+     * @type {EditorWallData} Data for the clockwise facing side
+     */
+    rightData;
+    /**
+     * @type {EditorSector} Sector for the counterclockwise facing side
+     */
+    leftSector = null;
+    /**
+     * @type {EditorSector} Sector for the clockwise facing side
+     */
+    rightSector = null;
     /**
      * @type {number}
      */
@@ -1129,14 +1243,16 @@ class EditorWall {
     /**
      * @param {EditorPoint} start
      * @param {EditorPoint} end
-     * @param {EditorWallData} data
+     * @param {EditorWallData} leftData
+     * @param {EditorWallData} rightData
      * @param {number} index 
      */
-    constructor(start, end, data, index) {
+    constructor(start, end, leftData, rightData, index) {
         this.start = start;
         this.end = end;
 
-        this.data = data;
+        this.leftData = leftData;
+        this.rightData = rightData;
 
         this.index = index;
 
@@ -1146,6 +1262,66 @@ class EditorWall {
 
     get line() {
         return new Line2D(this.start.pos, this.end.pos);
+    }
+
+    /**
+     * @param {number} clockwise Effectively changes the 'clockwise-ness'. `1` -> counterclockwise, `-1` -> clockwise
+     * @param {EditorPoint} origin Either `this.start` or `this.end`
+     * @returns {[EditorWall,boolean]} [The adjacent wall; If the adjacent wall has the same polarity as this wall]
+     */
+    getAdjacency(clockwise, origin) {
+        const isStart = origin === this.start;
+        const opposite = isStart ? this.end : this.start;
+        const reference = Math.atan2(opposite.pos.y - origin.pos.y, opposite.pos.x - origin.pos.x);
+        const base = clockwise * Math.PI * 2;
+
+        let index = -1;
+        let closest = Number.POSITIVE_INFINITY;
+        let samePolarity = false;
+
+        for (let i = 0; i < this.start.walls.length; i++) {
+            const wall = origin.walls[i];
+            const startAtOrigin = wall.start === origin;
+            const isPolaritySame = startAtOrigin !== isStart;
+            const other = startAtOrigin ? wall.end : wall.start;
+            const angle = clockwise * MathUtils.mod(Math.atan2(other.pos.y - this.start.pos.y, other.pos.x - this.start.pos.x) - reference, base);
+
+            if (angle > 0 && angle < closest) {
+                samePolarity = isPolaritySame;
+                closest = angle;
+                index = i;
+            }
+        }
+
+        return [(index === -1 ? this : origin.walls[index]), samePolarity];
+    }
+
+    /**
+     * @returns {[EditorWall,boolean]} [The adjacent wall; If the adjacent wall has the same polarity as this wall]
+     */
+    getStartCounterclockwiseAdjacent() {
+        return this.getAdjacency(1, this.start);
+    }
+
+    /**
+     * @returns {[EditorWall,boolean]} [The adjacent wall; If the adjacent wall has the same polarity as this wall]
+     */
+    getStartClockwiseAdjacent() {
+        return this.getAdjacency(-1, this.start);
+    }
+
+    /**
+     * @returns {[EditorWall,boolean]} [The adjacent wall; If the adjacent wall has the same polarity as this wall]
+     */
+    getEndCounterclockwiseAdjacent() {
+        return this.getAdjacency(1, this.end);
+    }
+
+    /**
+     * @returns {[EditorWall,boolean]} [The adjacent wall; If the adjacent wall has the same polarity as this wall]
+     */
+    getEndClockwiseAdjacent() {
+        return this.getAdjacency(-1, this.end);
     }
 }
 

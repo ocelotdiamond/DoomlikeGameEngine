@@ -1015,8 +1015,8 @@ class EditorLevel {
      * @param {EditorWall} wall Must be the same wall object
      */
     removeWall(wall) {
-        this.modifiedSectorQueue.push(wall.leftSector);
-        this.modifiedSectorQueue.push(wall.rightSector);
+        // this.modifiedSectorQueue.push(wall.leftSector);
+        // this.modifiedSectorQueue.push(wall.rightSector);
         this.forceRemoveWall(wall);
     }
 

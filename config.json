@@ -15,14 +15,18 @@
     "noFileText": "<!DOCTYPE html><html><body style=\"font-family: Arial, Helvetica, sans-serif;\"><h2>Error 404</h2><br>The file you're trying to find does not exist</body></html>",
     "comment -> mimeTypes": "Media types pre-specified for the interpreter. Can help prevent warnings when loading files",
     "mimeTypes": {
-        "bin":  "application/octet-stream",
-        "css":  "text/css",
-        "html": "text/html",
-        "ico":  "image/x-icon",
-        "js":   "text/javascript",
-        "mjs":  "text/javascript",
-        "png":  "image/png",
-        "svg":  "image/svg+xml",
-        "txt":  "text/plain"
+        "bin":  {"value": "application/octet-stream"},
+        "css":  {"value": "text/css", "plaintext": true},
+        "frag": {"value": "text/plain", "plaintext": true},
+        "glsl": {"value": "text/plain", "plaintext": true},
+        "html": {"value": "text/html", "plaintext": true},
+        "ico":  {"value": "image/x-icon"},
+        "js":   {"value": "text/javascript", "plaintext": true},
+        "json": {"value": "text/plain", "plaintext": true},
+        "mjs":  {"value": "text/javascript", "plaintext": true},
+        "png":  {"value": "image/png"},
+        "svg":  {"value": "image/svg+xml"},
+        "txt":  {"value": "text/plain", "plaintext": true},
+        "vert": {"value": "text/plain", "plaintext": true}
     }
 }

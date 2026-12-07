@@ -82,6 +82,7 @@ class Editor {
      */
     pointBorderRadius = 5;
     pointBorderColor = '#ff0000';
+    selectedPointColor = '#ff00ff';
 
     /**
      * @type {number}
@@ -204,10 +205,14 @@ class Editor {
         this.level.preDraw(this, cameraMatrix);
 
         for (let i = 0; i < this.modes.length; i++) {
-            this.modes[i].drawScreenElements(cameraMatrix);
+            this.modes[i].preDraw(cameraMatrix);
         }
 
         this.level.postDraw(this, cameraMatrix);
+
+        for (let i = 0; i < this.modes.length; i++) {
+            this.modes[i].postDraw(cameraMatrix);
+        }
 
         // Draw taskbar
         const fontSize = this.taskbarHeight - this.taskbarTextPadding;
@@ -618,7 +623,12 @@ class EditorMode {
     /**
      * @param {Mat3} cameraMatrix
      */
-    drawScreenElements(cameraMatrix) {}
+    preDraw(cameraMatrix) {}
+
+    /**
+     * @param {Mat3} cameraMatrix
+     */
+    postDraw(cameraMatrix) {}
 }
 
 class EditorMoveMode extends EditorMode {
@@ -697,6 +707,10 @@ class EditorMakeMode extends EditorMode {
      * @type {Vec2|null}
      */
     lastPoint = null;
+    /**
+     * @type {number}
+     */
+    lastPointWasSnapped = false;
 
     /**
      * @param {Editor} editor 
@@ -707,24 +721,110 @@ class EditorMakeMode extends EditorMode {
     }
 
     /**
+     * @param {Vec2} mouseVector 
+     * @returns {[Vec2, boolean]} [the point, if the point was snapped to something (besides the grid)]
+     */
+    getSnapMouseVector(mouseVector = undefined) {
+        const gridDenomination = this.editor.getGridStep();
+        const worldMouseVector = this.editor.getWorldMouseVector(mouseVector);
+        let snapMouseVector = new Vec2(
+            Math.round(worldMouseVector.x / gridDenomination) * gridDenomination,
+            Math.round(worldMouseVector.y / gridDenomination) * gridDenomination
+        );
+
+        if (!(new Rect(0, 0, this.editor.gridWidth, this.editor.gridHeight)).containsPoint(snapMouseVector)) {
+            return [null, false];
+        }
+
+        let distanceToSnapVector = worldMouseVector.distance(snapMouseVector);
+
+        let snappedToPoint = false;
+        let snappedToWall = false;
+        let snappedWallDistance = distanceToSnapVector;
+
+        // There is a lot of duplicated code in this section, purely because it's too much of a pain to clean up
+        const walls = this.editor.level.getWallsInRegion(worldMouseVector, 1);
+        for (let i = 0; i < walls.length; i++) {
+            const wall = walls[i];
+
+            const startDistance = worldMouseVector.distance(wall.start.pos);
+            if (startDistance < distanceToSnapVector) {
+                snapMouseVector = wall.start.pos;
+                distanceToSnapVector = startDistance;
+                snappedToPoint = true;
+            }
+
+            const endDistance = worldMouseVector.distance(wall.end.pos);
+            if (endDistance < distanceToSnapVector) {
+                snapMouseVector = wall.end.pos;
+                distanceToSnapVector = endDistance;
+                snappedToPoint = true;
+            }
+
+            if (!snappedToPoint) {
+                const wallLine = wall.line;
+                const directionVector = wallLine.getDirectionVector();
+
+                if (directionVector.x !== 0) {
+                    const slope = directionVector.y / directionVector.x;
+                    const swapDirection = wallLine.point1.x > wallLine.point2.x;
+                    const start = swapDirection ? wallLine.point2 : wallLine.point1;
+                    const end = swapDirection ? wallLine.point1 : wallLine.point2;
+                    for (let i = Math.ceil(start.x / gridDenomination); i <= Math.floor(end.x / gridDenomination); i++) {
+                        const xPosition = i * gridDenomination;
+                        const yPosition = slope * (xPosition - start.x) + start.y;
+                        const point = new Vec2(xPosition, yPosition);
+                        const wallDistance = point.distance(worldMouseVector);
+                        if (wallDistance < distanceToSnapVector && wallDistance < snappedWallDistance) {
+                            snapMouseVector = point;
+                            snappedWallDistance = wallDistance;
+                            snappedToWall = true;
+                        }
+                    }
+                }
+
+                if (directionVector.y !== 0) {
+                    const slope = directionVector.x / directionVector.y;
+                    const swapDirection = wallLine.point1.y > wallLine.point2.y;
+                    const start = swapDirection ? wallLine.point2 : wallLine.point1;
+                    const end = swapDirection ? wallLine.point1 : wallLine.point2;
+                    for (let i = Math.ceil(start.y / gridDenomination); i <= Math.floor(end.y / gridDenomination); i++) {
+                        const yPosition = i * gridDenomination;
+                        const xPosition = slope * (yPosition - start.y) + start.x;
+                        const point = new Vec2(xPosition, yPosition);
+                        const wallDistance = point.distance(worldMouseVector);
+                        if (wallDistance < distanceToSnapVector && wallDistance < snappedWallDistance) {
+                            snapMouseVector = point;
+                            snappedWallDistance = wallDistance;
+                            snappedToWall = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        return [snapMouseVector, snappedToWall || snappedToPoint];
+    }
+
+    /**
      * @param {number} deltaTime
      */
     update(deltaTime) {
         const editor = this.editor;
         const screenRect = new Rect(0, 0, editor.gridWidth, editor.gridHeight);
-        const gridDenomination = editor.getGridStep();
-        const worldMouseVector = editor.getWorldMouseVector(new Vec2(Mouse.lastMouseDownX, Mouse.lastMouseDownY));
-        const snapMouseVector = new Vec2(
-            Math.round(worldMouseVector.x / gridDenomination) * gridDenomination,
-            Math.round(worldMouseVector.y / gridDenomination) * gridDenomination
-        );
+        const [snapMouseVector, mouseWasSnapped] = this.getSnapMouseVector(new Vec2(Mouse.lastMouseDownX, Mouse.lastMouseDownY));
 
-        if (Mouse.primary && !Mouse.primaryLast && screenRect.containsPoint(snapMouseVector)) {
+        if (Keys.pressed.escape && this.lastPoint !== null) {
+            this.lastPoint = null;
+        }
+
+        if (Mouse.primary && !Mouse.primaryLast && snapMouseVector !== null) {
             if (this.lastPoint === null) {
                 this.lastPoint = snapMouseVector;
+                this.lastPointWasSnapped = mouseWasSnapped;
             } else {
                 if (this.lastPoint.x !== snapMouseVector.x || this.lastPoint.y !== snapMouseVector.y) {
-                    editor.level.addLine(new Line2D(this.lastPoint, snapMouseVector));
+                    editor.level.addLine(new Line2D(this.lastPoint, snapMouseVector), this.lastPointWasSnapped, mouseWasSnapped);
                 }
                 this.lastPoint = null;
             }
@@ -734,34 +834,30 @@ class EditorMakeMode extends EditorMode {
     /**
      * @param {Mat3} cameraMatrix
      */
-    drawScreenElements(cameraMatrix) {
+    preDraw(cameraMatrix) {
         const editor = this.editor;
+        const ctx = editor.context;
         const pointSize = editor.pointBorderRadius / editor.zoom;
-        editor.context.fillStyle = editor.pointBorderColor;
+        ctx.fillStyle = editor.pointBorderColor;
 
-        const screenRect = new Rect(0, 0, editor.gridWidth, editor.gridHeight);
-        const worldMouseVector = editor.getWorldMouseVector();
-        const gridDenomination = editor.getGridStep();
-        const snapMouseVector = new Vec2(
-            Math.round(worldMouseVector.x / gridDenomination) * gridDenomination,
-            Math.round(worldMouseVector.y / gridDenomination) * gridDenomination
-        );
+        const [snapMouseVector, snapped] = this.getSnapMouseVector();
         
         if (this.lastPoint !== null) {
-            const ctx = editor.context;
-            ctx.strokeStyle = editor.wallLineColor;
-            ctx.lineWidth = editor.wallLineWidth;
-            const startPoint = this.lastPoint.copy();
-            const endPoint = snapMouseVector.copy();
-            startPoint.multiplyM3(cameraMatrix);
-            endPoint.multiplyM3(cameraMatrix);
-            ctx.beginPath();
-            ctx.moveTo(startPoint.x, startPoint.y);
-            ctx.lineTo(endPoint.x, endPoint.y);
-            ctx.stroke();
+            if (this.active && snapMouseVector !== null) {
+                ctx.strokeStyle = editor.wallLineColor;
+                ctx.lineWidth = editor.wallLineWidth;
+                const startPoint = this.lastPoint.copy();
+                const endPoint = snapMouseVector.copy();
+                startPoint.multiplyM3(cameraMatrix);
+                endPoint.multiplyM3(cameraMatrix);
+                ctx.beginPath();
+                ctx.moveTo(startPoint.x, startPoint.y);
+                ctx.lineTo(endPoint.x, endPoint.y);
+                ctx.stroke();
 
-            const pointSize = editor.pointBorderRadius / editor.zoom;
-            ctx.fillStyle = editor.pointBorderColor;
+                ctx.fillStyle = editor.pointBorderColor;
+            }
+
             editor.rect(new Rect(
                 this.lastPoint.x - pointSize,
                 this.lastPoint.y - pointSize,
@@ -769,9 +865,19 @@ class EditorMakeMode extends EditorMode {
                 pointSize * 2
             ), cameraMatrix);
         }
+    }
 
-        if (this.active && screenRect.containsPoint(snapMouseVector)) {
-            editor.rect(new Rect(
+    /**
+     * @param {Mat3} cameraMatrix
+     */
+    postDraw(cameraMatrix) {
+        const [snapMouseVector, snapped] = this.getSnapMouseVector();
+
+        if (this.active && snapMouseVector !== null) {
+            const pointSize = this.editor.pointBorderRadius / this.editor.zoom;
+            this.editor.context.fillStyle = this.editor.selectedPointColor;
+
+            this.editor.rect(new Rect(
                 snapMouseVector.x - pointSize,
                 snapMouseVector.y - pointSize,
                 pointSize * 2,
@@ -851,6 +957,11 @@ class EditorLevel {
      */
     modifiedWallQueue = [];
 
+    /**
+     * @param {number} width 
+     * @param {number} height 
+     * @param {number} partitionStep 
+     */
     constructor(width, height, partitionStep) {
         this.width = width;
         this.height = height;
@@ -888,64 +999,214 @@ class EditorLevel {
     }
 
     /**
-     * @param {Sector} sector 
-     * @returns {number} Index of new sector
+     * @param {EditorSector} sector 
      */
     appendSector(sector) {
+        const hPartitions = Math.ceil(this.width / this.partitionStep);
         this.cachedMesh = null;
-        return this.sectors.push(sector) - 1;
+        sector.index = this.sectors.push(sector) - 1;
+
+        const regions = sector.floorGeometry.getIntersectingRegions(this.partitionStep);
+
+        for (let i = 0; i < regions.length; i++) {
+            this.partitions[regions[i].x + regions[i].y * hPartitions].sectors.push(sector);
+        }
+    }
+
+    /**
+     * @param {EditorSector} sector 
+     */
+    deleteSector(sector) {
+        for (let i = 0; i < sector.walls.length; i++) {
+            if (sector.walls[i].leftSector === sector) {
+                sector.walls[i].leftSector = null;
+            } else {
+                sector.walls[i].rightSector = null;
+            }
+        }
+
+        const lastSector = this.sectors[this.sectors.length - 1];
+        this.sectors[sector.index] = lastSector;
+        lastSector.index = sector.index;
+        this.sectors.pop().index = -1;
+
+        const regions = sector.floorGeometry.getIntersectingRegions(this.partitionStep);
+
+        for (let i = 0; i < regions.length; i++) {
+            const regionSectors = this.partitions[regions[i].x + regions[i].y * hPartitions].sectors;
+
+            for (let j = 0; j < regionSectors.length; i++) {
+                if (regionSectors[j] === sector) {
+                    regionSectors.splice(j, 1);
+                    break;
+                }
+            }
+        }
+    }
+
+    /**
+     * @param {number} vector 
+     * @param {number} radius The number of tiles away to check. 0 = only check the tile under the vector, 1 = check a 3x3, and so on.
+     * @returns {EditorWall[]}
+     */
+    getWallsInRegion(vector, radius) {
+        const walls = [];
+
+        // There is a lot of duplicated code in this section, purely because it's too much of a pain to clean up
+        for (let y = -radius; y <= radius; y++) {
+            for (let x = -radius; x <= radius; x++) {
+                const partition = this.getPartition(vector.x + x * this.partitionStep, vector.y + y * this.partitionStep);
+                if (partition === null) {
+                    continue;
+                }
+                walls.push(...partition.walls);
+            }
+        }
+
+        return walls;
+    }
+
+    /**
+     * @param {Vec2} point 
+     * @returns {EditorWall}
+     */
+    getSnappedWall(point) {
+        const walls = this.getWallsInRegion(point, 1);
+
+        let nearestSquareDistance = Number.POSITIVE_INFINITY;
+        let nearestWall = null;
+
+        for (let i = 0; i < walls.length; i++) {
+            const wall = walls[i];
+            const snapped = wall.line.snapPointToLine(point);
+            const sqDistance = snapped.sqDistance(point);
+            if (sqDistance < nearestSquareDistance) {
+                nearestSquareDistance = sqDistance;
+                nearestWall = wall;
+            }
+        }
+
+        return nearestWall;
+    }
+
+    /**
+     * @param {Vec2} point 
+     * @param {EditorWall} wall
+     * @returns {[Line2D[], EditorWallData[]]}
+     */
+    snapPoint(point, wall) {
+        const wallStart = wall.start.pos;
+        const wallEnd = wall.end.pos;
+        if (wallStart.equals(point) || wallEnd.equals(point)) {
+            return [[new Line2D(wallStart, wallEnd)], [leftData, rightData]];
+        }
+        const leftData = wall.leftData;
+        const rightData = wall.rightData;
+        return [
+            [new Line2D(wallStart, point), new Line2D(point, wallEnd)],
+            [leftData, rightData, leftData.copy(), rightData.copy()]
+        ];
     }
 
     /**
      * @param {Line2D} line
+     * @param {boolean} snapPoint1 
+     * @param {boolean} snapPoint2 
      */
-    addLine(line) {
+    addLine(line, snapPoint1, snapPoint2) {
         const hPartitions = Math.ceil(this.width / this.partitionStep);
         const newLines = [];
         const newLineData = [];
         const lineQueue = [line];
 
-        while (lineQueue.length > 0) {
-            const testedLine = lineQueue.pop();
-            const regions = testedLine.getIntersectingRegions(this.partitionStep);
+        if (line.point1.equals(line.point2)) {
+            return;
+        }
 
-            let hit = false;
+        /**
+         * @type {EditorWall}
+         */
+        let snapWall = null;
+        let colinear = false;
+        if (snapPoint1) {
+            snapWall = this.getSnappedWall(line.point1);
+            const [snapLines, snapLineData] = this.snapPoint(line.point1, snapWall);
+            newLines.push(...snapLines);
+            newLineData.push(...snapLineData);
+        }
+        if (snapPoint2) {
+            let snapWall2 = this.getSnappedWall(line.point2);
+            if (snapWall === snapWall2) {
+                let replacedLine;
+                let replacedLineData;
+                if (snapWall.start.pos.sqDistance(line.point1) > snapWall.start.pos.sqDistance(line.point2)) {
+                    replacedLine = newLines.splice(0, 1)[0];
+                    replacedLineData = newLineData.splice(0, 2);
+                } else {
+                    replacedLine = newLines.splice(1, 2)[0];
+                    replacedLineData = newLineData.splice(2, 4);
+                }
+                snapWall2 = new EditorWall(
+                    new EditorPoint(replacedLine.point1),
+                    new EditorPoint(replacedLine.point2),
+                    ...replacedLineData,
+                    0
+                );
+                colinear = true;
+            } else {
+                this.forceRemoveWall(snapWall2);
+            }
+            const [snapLines, snapLineData] = this.snapPoint(line.point2, snapWall2);
+            newLines.push(...snapLines);
+            newLineData.push(...snapLineData);
+        }
+        if (snapPoint1) {
+            this.forceRemoveWall(snapWall);
+        }
 
-            for (let i = 0; i < regions.length; i++) {
-                const region = regions[i];
-                const testWalls = this.partitions[region.y * hPartitions + region.x].walls;
+        if (!colinear) {
+            while (lineQueue.length > 0) {
+                const testedLine = lineQueue.pop();
+                const regions = testedLine.getIntersectingRegions(this.partitionStep);
 
-                for (let j = 0; j < testWalls.length; j++) {
-                    const testingWall = testWalls[j];
-                    const testResults = testingWall.line.combine(testedLine);
+                let hit = false;
 
-                    if (testResults[0].length !== 1 || testResults[1].length !== 1) { // If there is an intersection
-                        lineQueue.push(...testResults[1]);
+                for (let i = 0; i < regions.length; i++) {
+                    const region = regions[i];
+                    const testWalls = this.partitions[region.y * hPartitions + region.x].walls;
 
-                        if (testResults[0].length > 1) {
-                            newLines.push(...testResults[0]);
-                            for (let k = 0; k < testResults[0].length; k++) {
-                                newLineData.push(testingWall.leftData.copy());
-                                newLineData.push(testingWall.rightData.copy());
+                    for (let j = 0; j < testWalls.length; j++) {
+                        const testingWall = testWalls[j];
+                        const testResults = testingWall.line.combine(testedLine);
+
+                        if (testResults[0].length !== 1 || testResults[1].length !== 1) { // If there is an intersection
+                            lineQueue.push(...testResults[1]);
+
+                            if (testResults[0].length > 1) {
+                                newLines.push(...testResults[0]);
+                                for (let k = 0; k < testResults[0].length; k++) {
+                                    newLineData.push(testingWall.leftData.copy());
+                                    newLineData.push(testingWall.rightData.copy());
+                                }
+
+                                this.forceRemoveWall(testingWall);
                             }
 
-                            this.forceRemoveWall(testingWall);
+                            hit = true;
+                            break;
                         }
+                    }
 
-                        hit = true;
+                    if (hit) {
                         break;
                     }
                 }
 
-                if (hit) {
-                    break;
+                if (!hit) {
+                    newLines.push(testedLine);
+                    newLineData.push(new EditorWallData());
+                    newLineData.push(new EditorWallData());
                 }
-            }
-
-            if (!hit) {
-                newLines.push(testedLine);
-                newLineData.push(new EditorWallData());
-                newLineData.push(new EditorWallData());
             }
         }
 
@@ -956,10 +1217,10 @@ class EditorLevel {
 
     /**
      * @param {Line2D} line
-     * @param {EditorWallData} forwardWallData 
-     * @param {EditorWallData} backwardWallData 
+     * @param {EditorWallData} leftData 
+     * @param {EditorWallData} rightData 
      */
-    forceAddLine(line, forwardWallData, backwardWallData) {
+    forceAddLine(line, leftData, rightData) {
         const startPartition = this.getPartition(line.point1.x, line.point1.y);
         const endPartition = this.getPartition(line.point2.x, line.point2.y);
 
@@ -970,6 +1231,8 @@ class EditorLevel {
         let start = null;
         let end = null;
 
+        let wallCheck = null;
+
         for (let i = 0; i < startPartition.walls.length; i++) {
             const testWall = startPartition.walls[i];
 
@@ -977,7 +1240,12 @@ class EditorLevel {
                 start = testWall.start;
             } else if (testWall.end.pos.equals(line.point1)) {
                 start = testWall.end;
+            } else {
+                continue;
             }
+
+            wallCheck = testWall;
+            break;
         }
 
         if (start === null) {
@@ -991,14 +1259,21 @@ class EditorLevel {
                 end = testWall.start;
             } else if (testWall.end.pos.equals(line.point2)) {
                 end = testWall.end;
+            } else {
+                continue;
             }
+
+            if (wallCheck === testWall) { // Sanity check
+                return;
+            }
+            break;
         }
 
         if (end === null) {
             end = new EditorPoint(line.point2);
         }
 
-        const wall = new EditorWall(start, end, forwardWallData, backwardWallData, this.walls.length);
+        const wall = new EditorWall(start, end, leftData, rightData, this.walls.length);
         const regions = line.getIntersectingRegions(this.partitionStep);
 
         const hPartitions = Math.ceil(this.width / this.partitionStep);
@@ -1009,14 +1284,26 @@ class EditorLevel {
         }
 
         this.walls.push(wall);
+
+        this.modifiedWallQueue.push(wall);
     }
 
     /**
      * @param {EditorWall} wall Must be the same wall object
      */
     removeWall(wall) {
-        // this.modifiedSectorQueue.push(wall.leftSector);
-        // this.modifiedSectorQueue.push(wall.rightSector);
+        if (wall.leftSector !== wall.rightSector) {
+            this.deleteSector(wall.leftSector);
+        }
+        this.deleteSector(wall.rightSector);
+
+        this.modifiedWallQueue.push(
+            wall.getStartClockwiseAdjacent(),
+            wall.getEndClockwiseAdjacent(),
+            wall.getStartCounterclockwiseAdjacent(),
+            wall.getEndCounterclockwiseAdjacent()
+        ); // TODO
+
         this.forceRemoveWall(wall);
     }
 
@@ -1157,6 +1444,10 @@ class EditorSector {
      * @type {Mesh3D|null}
      */
     cachedMesh = null;
+    /**
+     * @type {number}
+     */
+    index = -1;
 
     /**
      * @param {number} floorHeight 
@@ -1190,6 +1481,10 @@ class EditorPartition {
      * @type {EditorWall[]}
      */
     walls = [];
+    /**
+     * @type {EditorPartition[]}
+     */
+    sectors = [];
 }
 
 class EditorPoint {
@@ -1228,11 +1523,11 @@ class EditorWall {
      */
     rightData;
     /**
-     * @type {EditorSector} Sector for the counterclockwise facing side
+     * @type {EditorSector} Sector for the counterclockwise facing side (The side you hit when rotating clockwise)
      */
     leftSector = null;
     /**
-     * @type {EditorSector} Sector for the clockwise facing side
+     * @type {EditorSector} Sector for the clockwise facing side (The side you hit when rotating counterclockwise)
      */
     rightSector = null;
     /**

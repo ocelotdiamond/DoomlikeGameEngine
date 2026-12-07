@@ -7,6 +7,16 @@ class MathUtils {
     static mod(x, base) {
         return (x % base + base) % base;
     }
+
+    /**
+     * @param {number} value 
+     * @param {number} start 
+     * @param {number} end 
+     * @returns {number} value > start ? (value < end ? value : end) : start
+     */
+    static clamp(value, start, end) {
+        return Math.min(Math.max(value, start), end);
+    }
 }
 
 class Vec2 {
@@ -30,22 +40,27 @@ class Vec2 {
 
     /**
      * @param {Vec2} vector 
+     * @returns {Vec2}
      */
     add(vector) {
         this.x += vector.x;
         this.y += vector.y;
+        return this;
     }
 
     /**
      * @param {Vec2} vector 
+     * @returns {Vec2}
      */
     subtract(vector) {
         this.x -= vector.x;
         this.y -= vector.y;
+        return this;
     }
 
     /**
      * @param {Mat2} mat 
+     * @returns {Vec2}
      */
     multiply(mat) {
         const v0 = this.x;
@@ -53,10 +68,13 @@ class Vec2 {
 
         this.x = v0 * mat[0] + v1 * mat[2];
         this.y = v0 * mat[1] + v1 * mat[3];
+
+        return this;
     }
 
     /**
      * @param {Mat3} mat 
+     * @returns {Vec2}
      */
     multiplyM3(mat) {
         const v0 = this.x;
@@ -66,6 +84,8 @@ class Vec2 {
 
         this.x = (v0 * mat[0] + v1 * mat[3] + mat[6]) * iz;
         this.y = (v0 * mat[1] + v1 * mat[4] + mat[7]) * iz;
+
+        return this;
     }
 
     /**
@@ -87,16 +107,28 @@ class Vec2 {
 
     /**
      * @param {number} n 
+     * @returns {Vec2}
      */
     multiplyScalar(n) {
         this.x *= n;
         this.y *= n;
+        return this;
     }
 
+    /**
+     * @returns {Vec2}
+     */
     normalize() {
-        const invSqrt = 1 / Math.sqrt(this.x * this.x + this.y * this.y);
-        this.x *= invSqrt;
-        this.y *= invSqrt;
+        let invSqrt = Math.sqrt(this.x * this.x + this.y * this.y);
+        if (invSqrt === 0) {
+            this.x = 1;
+            this.y = 0;
+        } else {
+            invSqrt = 1 / invSqrt;
+            this.x *= invSqrt;
+            this.y *= invSqrt;
+        }
+        return this;
     }
 
     /**
@@ -106,14 +138,22 @@ class Vec2 {
         return new Vec2(Math.sign(this.x), Math.sign(this.y));
     }
 
+    /**
+     * @returns {Vec2}
+     */
     floor() {
         this.x = Math.floor(this.x);
         this.y = Math.floor(this.y);
+        return this;
     }
 
+    /**
+     * @returns {Vec2}
+     */
     ceil() {
         this.x = Math.ceil(this.x);
         this.y = Math.ceil(this.y);
+        return this;
     }
 
     get sqLength() {
@@ -195,15 +235,18 @@ class Vec3 {
 
     /**
      * @param {Vec3} vector 
+     * @returns {Vec3}
      */
     add(vector) {
         this.x += vector.x;
         this.y += vector.y;
         this.z += vector.z;
+        return this;
     }
 
     /**
      * @param {Mat3} mat 
+     * @returns {Vec3}
      */
     multiply(mat) {
         const v0 = this.x;
@@ -213,10 +256,13 @@ class Vec3 {
         this.x = v0 * mat[0] + v1 * mat[3] + v2 * mat[6];
         this.y = v0 * mat[1] + v1 * mat[4] + v2 * mat[7];
         this.z = v0 * mat[2] + v1 * mat[5] + v2 * mat[8];
+        
+        return this;
     }
 
     /**
      * @param {Mat4} mat 
+     * @returns {Vec3}
      */
     multiplyM4(mat) {
         const v0 = this.x;
@@ -228,15 +274,19 @@ class Vec3 {
         this.x = (v0 * mat[0] + v1 * mat[4] + v2 * mat[8] + mat[12]) * iw;
         this.y = (v0 * mat[1] + v1 * mat[5] + v2 * mat[9] + mat[13]) * iw;
         this.z = (v0 * mat[2] + v1 * mat[6] + v2 * mat[10] + mat[14]) * iw;
+
+        return this;
     }
 
     /**
      * @param {number} n 
+     * @returns {Vec3}
      */
     multiplyScalar(n) {
         this.x *= n;
         this.y *= n;
         this.z *= n;
+        return this;
     }
 
     /**
@@ -288,16 +338,19 @@ class Vec4 {
 
     /**
      * @param {Vec4} vector 
+     * @returns {Vec4}
      */
     add(vector) {
         this.x += vector.x;
         this.y += vector.y;
         this.z += vector.z;
         this.w += vector.w;
+        return this;
     }
 
     /**
      * @param {Mat4} mat 
+     * @returns {Vec4}
      */
     multiply(mat) {
         const v0 = this.x;
@@ -309,16 +362,20 @@ class Vec4 {
         this.y = v0 * mat[1] + v1 * mat[5] + v2 * mat[9] + v3 * mat[13];
         this.z = v0 * mat[2] + v1 * mat[6] + v2 * mat[10] + v3 * mat[14];
         this.w = v0 * mat[3] + v1 * mat[7] + v2 * mat[12] + v3 * mat[15];
+
+        return this;
     }
 
     /**
      * @param {number} n
+     * @returns {Vec4}
      */
     multiplyScalar(n) {
         this.x *= n;
         this.y *= n;
         this.z *= n;
         this.w *= n;
+        return this;
     }
 
     /**
@@ -326,6 +383,7 @@ class Vec4 {
      * Transforms the current Vec4 from <h, s, v, a>
      * to <r, g, b, a>, assuming h, s, and v are all
      * in the range 0 - 1
+     * @returns {Vec4}
      */
     toRGB() {
         const i = Math.floor(this.x * 6);
@@ -366,6 +424,8 @@ class Vec4 {
                 this.z = q;
                 break;
         }
+
+        return this;
     }
 
     /**
@@ -373,6 +433,7 @@ class Vec4 {
      * Transforms the current Vec4 from <r, g, b, a>
      * to <h, s, v, a>, assuming r, g, and b are all
      * in the range 0 - 1
+     * @returns {Vec4}
      */
     toHSV() {
         const max = Math.max(this.x, this.y, this.z);
@@ -399,6 +460,8 @@ class Vec4 {
 
         this.y = s;
         this.z = max;
+
+        return this;
     }
 
     /**
@@ -784,6 +847,20 @@ class Line2D {
      */
     getDirectionVector() {
         return new Vec2(this.point2.x - this.point1.x, this.point2.y - this.point1.y);
+    }
+
+    /**
+     * Based on https://stackoverflow.com/a/51906100
+     * @param {Vec2} point 
+     * @returns {Vec2}
+     */
+    snapPointToLine(point) {
+        const heading = this.getDirectionVector();
+        const magnitude = heading.length;
+        heading.multiplyScalar(magnitude > 0 ? 1 / magnitude : 0);
+
+        const dot = MathUtils.clamp(point.copy().subtract(this.point1).dot(heading), 0, magnitude);
+        return heading.multiplyScalar(dot).add(this.point1);
     }
 
     invert() {

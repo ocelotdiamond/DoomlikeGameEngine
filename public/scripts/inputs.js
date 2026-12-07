@@ -7,6 +7,14 @@ class Keys {
      * @type {Object.<string, boolean>}
      */
     static last = {};
+    /**
+     * @type {Object.<string, boolean>}
+     */
+    static pressed = {};
+    /**
+     * @type {Object.<string, boolean>}
+     */
+    static released = {};
 
     static init() {
         this.#unfocus();
@@ -23,6 +31,7 @@ class Keys {
         const lower = event.key.toLowerCase();
         this[lower] = true;
         this.#key[lower] = true;
+        this.pressed[lower] = true;
     }
 
     /**
@@ -33,6 +42,7 @@ class Keys {
         if (!this.#key[lower]) {return}
         delete this[lower];
         delete this.#key[lower];
+        this.released[lower] = true;
     }
 
     static #unfocus() {
@@ -44,11 +54,15 @@ class Keys {
             }
         }
 
+        this.released = this.last;
+
         this.#key = {};
         this.last = {};
     }
 
     static update() {
+        this.released = {};
+        this.pressed = {};
         this.last = structuredClone(this.#key);
     }
 }
